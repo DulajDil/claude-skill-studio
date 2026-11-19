@@ -1,7 +1,7 @@
 {
   "name": "Hitman's Skill Set",
   "author": "Hitman (DulajDil)",
-  "description": "A small, opinionated set of everyday Claude Code skills — commit hygiene, debugging discipline, code review, simplification, and test generation.",
+  "description": "The Claude Code skills I actually use every day — commit hygiene, code review, debugging, docs, design, and prompt craft.",
   "skills": [
     {
       "id": "commit",
@@ -16,8 +16,16 @@
       "tagline": "Strict Conventional Commits v1.0.0 output with commitlint validation and attribution footers."
     },
     {
+      "id": "pr-description",
+      "tagline": "Draft a PR title, summary, and test plan from branch commits."
+    },
+    {
       "id": "code-reviewer",
       "tagline": "Review a diff for correctness, security, and maintainability, ranked by severity."
+    },
+    {
+      "id": "thermo-nuclear-code-quality-review",
+      "tagline": "A deliberately harsh maintainability audit: bad abstractions, giant files, spaghetti conditions."
     },
     {
       "id": "code-simplifier",
@@ -28,16 +36,40 @@
       "tagline": "Reproduce, locate, hypothesise, verify, fix — no guessing."
     },
     {
+      "id": "test",
+      "tagline": "Thorough unit tests that follow the project's existing framework."
+    },
+    {
       "id": "explain",
       "tagline": "Explain code: what, how, why, and the gotchas."
     },
     {
-      "id": "pr-description",
-      "tagline": "Draft a PR title, summary, and test plan from branch commits."
+      "id": "airbnb-javascript-style",
+      "tagline": "Write JS/TS the Airbnb way — naming, comments, imports, and the usual lint rules."
     },
     {
-      "id": "test",
-      "tagline": "Thorough unit tests that follow the project's existing framework."
+      "id": "ponytail",
+      "tagline": "Lazy senior dev mode: the smallest change that fully solves the task."
+    },
+    {
+      "id": "readme-generator",
+      "tagline": "Build or audit a README against a 15-section structure, with Mermaid diagrams."
+    },
+    {
+      "id": "humanizer",
+      "tagline": "Strip the AI tells out of prose without changing what it says."
+    },
+    {
+      "id": "frontend-design",
+      "tagline": "Aesthetic direction for new UI so it doesn't read as a template."
+    },
+    {
+      "id": "prompt-optimizer",
+      "tagline": "Turn a rough prompt into a precise one — advisory only, never runs the task."
+    },
+    {
+      "id": "find-skills",
+      "tagline": "Search the open skills ecosystem and install what's missing."
     },
     {
       "id": "ui-ux-pro-max",
