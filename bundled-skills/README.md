@@ -15,14 +15,18 @@ the dashboard, or copy the folders straight into your skills directory.
 
 ## What each skill does
 
-### `commit`
+Each entry has the quoted phrases that tend to trigger it underneath.
+
+### Git and pull requests
+
+#### `commit`
 Reads `git diff --staged` and writes a Conventional Commits message from what
 actually changed — type, scope, imperative subject, and a body explaining *why*
 when the change warrants one.
 
 > "commit this", "write a commit message"
 
-### `commit-and-push`
+#### `commit-and-push`
 The full finish-the-job workflow: sanity-check the repo, run the formatter, run
 the build, read the staged diff, compose the message, commit, and push. Stops and
 asks rather than committing over a failing build, and won't stage things on your
@@ -30,7 +34,7 @@ behalf.
 
 > "commit and push", "wrap this up and push it"
 
-### `generate-commit-message`
+#### `generate-commit-message`
 The strict one. Produces exactly one Conventional Commits v1.0.0 message that passes
 `@commitlint/config-conventional`, derived only from the diff — never from chat
 history. Enforces subject length, type enum, body line width, footer trailers, and
@@ -45,7 +49,16 @@ whole format → build → commit → push workflow, and this one is the strict
 commitlint-compliant generator for repos that enforce it. Install whichever you
 actually want; they don't conflict.
 
-### `code-reviewer`
+#### `pr-description`
+Builds a PR title, a 2–4 bullet summary, a reviewer test plan, and notes on
+breaking changes from the branch's commits and diffstat. Outputs paste-ready
+Markdown.
+
+> "write a PR description"
+
+### Reviewing and fixing code
+
+#### `code-reviewer`
 Reviews the current diff for correctness, security, resource handling,
 maintainability, and test coverage. Findings are grouped by severity with a
 concrete failure scenario for each, and it is told to drop any finding it cannot
@@ -53,7 +66,16 @@ actually construct a failure for — so it reports fewer, realer problems.
 
 > "review my changes", "check this before I merge"
 
-### `code-simplifier`
+#### `thermo-nuclear-code-quality-review`
+A deliberately harsh maintainability audit aimed at the slow rot: abstractions
+that leak, files that have grown past the point of being readable, and
+conditionals that have turned into spaghetti. Set to
+`disable-model-invocation: true`, so it only runs when you ask for it by name —
+it's too opinionated to fire on its own.
+
+> "thermo-nuclear review", "deep code quality audit"
+
+#### `code-simplifier`
 Tidies recently changed code for clarity while holding behaviour fixed. Reads the
 project's existing conventions first and follows those over its own defaults.
 Explicitly avoids the usual over-simplification traps — dense one-liners, clever
@@ -61,34 +83,73 @@ code, collapsing separate concerns.
 
 > "simplify this", "clean this up"
 
-### `debug`
+#### `debug`
 Walks a bug in order: reproduce, locate the true origin (not just where it
 surfaced), rank hypotheses, verify each by reading code rather than guessing, fix
 minimally, then explain how to confirm.
 
 > "debug this", "why is this failing?"
 
-### `explain`
-Explains code in four passes — what it does, how it works, why it's written that
-way, and the gotchas. Aimed at a competent developer who is new to the codebase.
-
-> "explain this function", "what does this do?"
-
-### `pr-description`
-Builds a PR title, a 2–4 bullet summary, a reviewer test plan, and notes on
-breaking changes from the branch's commits and diffstat. Outputs paste-ready
-Markdown.
-
-> "write a PR description"
-
-### `test`
+#### `test`
 Generates unit tests using the framework the project already uses. Covers happy
 path, boundaries, and error paths; mocks only external I/O; tests observable
 behaviour rather than implementation details.
 
 > "write tests for this"
 
-### `ui-ux-pro-max` (external)
+#### `explain`
+Explains code in four passes — what it does, how it works, why it's written that
+way, and the gotchas. Aimed at a competent developer who is new to the codebase.
+
+> "explain this function", "what does this do?"
+
+### Writing code and docs
+
+#### `airbnb-javascript-style`
+Applies the Airbnb JavaScript/TypeScript style guide: `const` over `let`, arrow
+functions, destructuring, template strings, ES modules, camelCase/PascalCase
+naming, `===`, plus the comment rules (JSDoc for multiline, spacing, TODO/FIXME
+annotations). Ships three reference files covering conventions, comments, and
+TypeScript specifics. Fires on any non-trivial JS or TS you write or review.
+
+> "match our JS conventions", "best practices", or just editing a `.ts` file
+
+#### `ponytail`
+Lazy senior dev mode: the smallest change that fully solves the task, and a reply
+a busy human understands in one read. Good antidote to over-engineering — it
+pushes back on speculative abstraction and new dependencies. Three levels: `lite`,
+`full` (default), `ultra`.
+
+> "ponytail", "be lazy", "simplest solution", "yagni"
+
+#### `readme-generator`
+Generates or audits a README against a 15-section structure (Title, About,
+Features, Tech Stack, Architecture, Getting Started, Configuration, Security,
+Contributing, License, Author, and so on), with Mermaid diagrams for architecture
+and flows because they render natively on GitHub. Includes a template and a
+Mermaid guide.
+
+> "write a README", "document this repo", "audit my README"
+
+#### `humanizer`
+Rewrites AI-sounding prose so it reads like a person wrote it, without changing
+what it says. Targets the known tells: "not X but Y" contrasts, one-line closers,
+staged openers, forced triads, dashes everywhere, inflated claims, sales language,
+stock AI words, bold labels, filler. Based on Wikipedia's "Signs of AI writing".
+
+> "humanize this", "this sounds like AI"
+
+### Design and prompts
+
+#### `frontend-design`
+Aesthetic direction for building new UI or reshaping existing UI — typography,
+visual hierarchy, and making choices that don't read as templated defaults.
+Pairs well with `ui-ux-pro-max`: this one sets direction, that one supplies the
+reference data.
+
+> "design this page", "make this look less generic"
+
+#### `ui-ux-pro-max` (external)
 Design intelligence with a large searchable local database — UI styles, colour
 palettes, font pairings, UX guidelines, icons, motion presets, and chart types
 across many stacks. Maintained upstream by
@@ -96,6 +157,20 @@ across many stacks. Maintained upstream by
 under MIT; this repo fetches it on install instead of vendoring a copy.
 
 > "design a landing page", "pick a colour palette"
+
+#### `prompt-optimizer`
+Takes a raw prompt, works out the intent and what's missing, matches it to the
+skills/commands/agents you have, and hands back a sharper prompt you can paste.
+Advisory only — it never executes the task itself, and deliberately doesn't fire
+on "optimise this code" (that's refactoring, not prompting).
+
+> "optimize this prompt", "help me prompt"
+
+#### `find-skills`
+Searches the open agent-skills ecosystem when you want something this set doesn't
+cover, weighs source reputation, and installs what it finds.
+
+> "find a skill for X", "is there a skill that can…"
 
 ---
 
@@ -109,6 +184,10 @@ command, e.g. `/code-reviewer`.
 This is why the `description` field matters more than the body: it is the only
 part Claude sees when deciding whether the skill is relevant. Write it as trigger
 conditions ("Use when the user asks to…"), not as a summary.
+
+A skill can opt out of automatic matching with `disable-model-invocation: true`
+in its frontmatter — `thermo-nuclear-code-quality-review` does this, so it runs
+only when you ask for it by name.
 
 ---
 
@@ -178,8 +257,8 @@ available skills.
 
 4. Refresh the Starter Set page — it appears immediately, no rebuild needed.
 
-Folders may contain more than `SKILL.md`; `references/`, `scripts/`, and `data/`
-subdirectories are copied along with it.
+Folders may contain more than `SKILL.md`; `references/`, `assets/`, `scripts/`,
+and `data/` subdirectories are copied along with it.
 
 ### Writing a skill that actually works
 
@@ -247,5 +326,6 @@ Two things to keep in mind:
 The skills authored in this repo are MIT, same as the project — see
 [`../LICENSE`](../LICENSE). Use and adapt them freely.
 
+`humanizer` and `ponytail` carry their own MIT notices in their folders.
 `ui-ux-pro-max` is MIT © NextLevelBuilder and is fetched from its own repo, so
 its licence travels with it.
