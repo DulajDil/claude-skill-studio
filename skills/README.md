@@ -199,14 +199,14 @@ only when you ask for it by name.
 **By hand** — copy the folders you want:
 
 ```bash
-cp -R bundled-skills/code-reviewer ~/.claude/skills/
+cp -R skills/code-reviewer ~/.claude/skills/
 ```
 
 **All of the offline ones at once** (skips the external entry, which has no local
 files):
 
 ```bash
-for d in bundled-skills/*/; do
+for d in skills/*/; do
   [ -f "$d/SKILL.md" ] && cp -R "$d" ~/.claude/skills/
 done
 ```
@@ -221,10 +221,10 @@ available skills.
 1. Create the folder and file:
 
    ```bash
-   mkdir -p bundled-skills/my-skill
+   mkdir -p skills/my-skill
    ```
 
-2. Write `bundled-skills/my-skill/SKILL.md`:
+2. Write `skills/my-skill/SKILL.md`:
 
    ```markdown
    ---

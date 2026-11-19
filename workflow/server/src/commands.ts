@@ -12,7 +12,7 @@ export function renderCommand(wf: Workflow): string {
   out(`description: ${JSON.stringify(`Workflow: ${wf.description || wf.name}`)}`);
   out('argument-hint: <task, idea, ticket or bug report>');
   out('---');
-  out(`<!-- Generated from .claude/workflows/${wf.name}.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->`);
+  out(`<!-- Generated from .claude/workflows/${wf.name}.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->`);
   out();
   out(`Run the **${wf.name}** workflow on this task:`);
   out();

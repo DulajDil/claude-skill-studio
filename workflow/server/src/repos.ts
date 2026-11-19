@@ -143,7 +143,7 @@ export async function saveSettings(id: string, settings: RepoSettings): Promise<
     return n;
   }))];
   const doc = new YAML.Document({ references, notes: settings.notes.trim() ? `${settings.notes.trim()}\n` : '' });
-  doc.commentBefore = ' Used by tools/workflow-console: GitHub repos to study as references, and notes every agent gets about this repo.';
+  doc.commentBefore = ' Used by the workflow console (workflow/): GitHub repos to study as references, and notes every agent gets about this repo.';
   await fs.mkdir(path.join(repo.path, '.claude'), { recursive: true });
   await fs.writeFile(path.join(repo.path, SETTINGS_FILE), doc.toString({ lineWidth: 0 }));
   return getRepo(id);

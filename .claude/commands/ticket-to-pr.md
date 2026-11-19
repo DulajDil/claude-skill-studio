@@ -2,7 +2,7 @@
 description: "Workflow: Take a ticket (paste it, or its key and text) through design, approval, build, reviews and checks to an open PR."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/ticket-to-pr.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/ticket-to-pr.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **ticket-to-pr** workflow on this task:
 

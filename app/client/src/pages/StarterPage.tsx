@@ -143,7 +143,7 @@ export function StarterPage() {
           <div className="flex flex-col items-center justify-center py-20 text-center text-muted-foreground">
             <Package className="mb-4 h-12 w-12 opacity-30" />
             <p className="text-sm">
-              No bundled skills found. Expected a <code>bundled-skills/</code> folder with a{' '}
+              No bundled skills found. Expected a <code>skills/</code> folder with a{' '}
               <code>manifest.json</code> at the repo root.
             </p>
           </div>

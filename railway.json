@@ -6,7 +6,7 @@
   },
   "deploy": {
     "numReplicas": 1,
-    "startCommand": "node server/dist/index.js",
+    "startCommand": "node app/server/dist/index.js",
     "healthcheckPath": "/api/skills",
     "restartPolicyType": "ON_FAILURE"
   }

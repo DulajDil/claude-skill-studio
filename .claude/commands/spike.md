@@ -2,7 +2,7 @@
 description: "Workflow: Answer a technical question by exploring the code and docs — read-only, ends with a written report and a recommendation."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/spike.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/spike.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **spike** workflow on this task:
 

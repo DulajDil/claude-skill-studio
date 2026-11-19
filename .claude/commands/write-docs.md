@@ -2,7 +2,7 @@
 description: "Workflow: Write or update documentation — outline, approve, write it on a branch, check every claim against the code, PR."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/write-docs.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/write-docs.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **write-docs** workflow on this task:
 

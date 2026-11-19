@@ -15,8 +15,8 @@ dist/
 # Local tool caches and per-developer overrides.
 # .impeccable/config.json is intentionally tracked: it holds the shared,
 # reviewable detector ignores.
-.impeccable/*
-!.impeccable/config.json
+**/.impeccable/*
+!**/.impeccable/config.json
 
 # Agent workflow console: run state and step outputs (local only)
 .workflow-runs/

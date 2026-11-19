@@ -12,13 +12,13 @@ const router = Router();
 
 /**
  * Skills that ship inside this repo, so a fresh clone has something to install
- * without any network access or API key. `bundled-skills/` sits at the repo
- * root, which is three levels up from both server/dist/routes and
- * server/src/routes — dist/ and src/ sit at the same depth, so one path works
- * for dev and production alike.
+ * without any network access or API key. `skills/` sits at the repo root, which
+ * is four levels up from both app/server/dist/routes and app/server/src/routes
+ * — dist/ and src/ sit at the same depth, so one path works for dev and
+ * production alike.
  */
 function getBundledDir(): string {
-  return process.env.BUNDLED_SKILLS_DIR || path.resolve(__dirname, '../../../bundled-skills');
+  return process.env.BUNDLED_SKILLS_DIR || path.resolve(__dirname, '../../../../skills');
 }
 
 function getSkillsDir(): string {

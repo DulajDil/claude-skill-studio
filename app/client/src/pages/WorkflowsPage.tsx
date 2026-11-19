@@ -3,7 +3,7 @@ import { Workflow as WorkflowIcon } from 'lucide-react'
 import { Header } from '@/components/Header'
 
 /**
- * The agent workflow console (tools/workflow-console) runs as its own local app
+ * The agent workflow console (workflow/) runs as its own local app
  * bound to 127.0.0.1 — it starts agents that edit code, so it never shares this
  * server's port or its LAN exposure. This page embeds it.
  */

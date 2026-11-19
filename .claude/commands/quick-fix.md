@@ -2,7 +2,7 @@
 description: "Workflow: A small, obvious change — no design step. Fix, one review, checks, PR text, then your go-ahead to publish."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/quick-fix.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/quick-fix.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **quick-fix** workflow on this task:
 

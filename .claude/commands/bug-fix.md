@@ -2,7 +2,7 @@
 description: "Workflow: Reproduce and diagnose a bug, approve the fix plan, fix it with a regression test, review, verify, and open the PR."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/bug-fix.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/bug-fix.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **bug-fix** workflow on this task:
 

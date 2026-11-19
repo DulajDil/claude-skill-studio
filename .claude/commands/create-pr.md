@@ -2,7 +2,7 @@
 description: "Workflow: Commit your current changes with a /generate-commit-message message on a feature branch, write the PR description, preview it, and on your approval push the branch and open the PR on GitHub."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/create-pr.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/create-pr.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **create-pr** workflow on this task:
 

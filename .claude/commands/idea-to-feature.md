@@ -2,7 +2,7 @@
 description: "Workflow: Turn an idea into a production-ready feature — design, your approval, build test-first, simplify, parallel code and security reviews, checks, the PR text, then your go-ahead to publish."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/idea-to-feature.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/idea-to-feature.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **idea-to-feature** workflow on this task:
 

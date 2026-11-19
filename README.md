@@ -4,6 +4,14 @@ A small local web app for managing [Claude Code](https://claude.com/claude-code)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Node](https://img.shields.io/badge/Node-20%2B-5FA04E.svg)](https://nodejs.org)
 
+Three folders, three things you might have come for:
+
+| Folder | What's in it | How to use it |
+|---|---|---|
+| [`skills/`](skills/) | 18 skills, plain Markdown — nothing to run | Copy the folders, or install them from the app |
+| [`app/`](app/) | The skills manager UI (React + Express) | `npm run dev` → <http://localhost:5173> |
+| [`workflow/`](workflow/) | The agent workflow console | `npm run console` → <http://localhost:5280> |
+
 ---
 
 ## Just want the skills?
@@ -13,7 +21,7 @@ git clone https://github.com/DulajDil/claude-skills-manager.git
 cd claude-skills-manager
 
 # copy every skill into your Claude Code library
-for d in bundled-skills/*/; do
+for d in skills/*/; do
   [ -f "$d/SKILL.md" ] && cp -R "$d" ~/.claude/skills/
 done
 ```
@@ -75,7 +83,7 @@ Open <http://localhost:5173> → **Starter Set** → **Install all** → restart
 
 <sup>↗</sup> Needs a network connection at install time. The other 17 work offline.
 
-📖 Longer write-ups, trigger phrases, and how to add your own: **[`bundled-skills/README.md`](bundled-skills/README.md)**
+📖 Longer write-ups, trigger phrases, and how to add your own: **[`skills/README.md`](skills/README.md)**
 
 ---
 
@@ -84,7 +92,7 @@ Open <http://localhost:5173> → **Starter Set** → **Install all** → restart
 | | |
 |---|---|
 | **My Skills** | Create, edit, and delete your skills in a browser instead of hand-editing YAML frontmatter |
-| **Starter Set** | One-click install of everything in `bundled-skills/` |
+| **Starter Set** | One-click install of everything in `skills/` |
 | **Agents** | Build agents out of your skills and export them as `CLAUDE.md` |
 | **Usage** | Token and cost breakdown read from your local Claude Code logs |
 | **Marketplace** | Search [skillsmp.com](https://skillsmp.com) and install from it directly |
@@ -106,9 +114,12 @@ npm run dev           # UI on :5173, API on :3002
 
 | | |
 |---|---|
+| `npm run console` | Start just the workflow console on `:5280` |
 | `npm run build` | Type-check and build client + server |
 | `npm start` | Serve the built app and API together on `:3002` |
 | `npm run usage` | Token/cost report in the terminal |
+
+`npm run dev` starts all three: API, skills UI, and workflow console. Each folder is its own npm package, so you can also work in one on its own — `npm --prefix workflow run dev`.
 
 ---
 
@@ -117,7 +128,7 @@ npm run dev           # UI on :5173, API on :3002
 Optional — the defaults work.
 
 ```bash
-cp .env.example server/.env
+cp .env.example app/server/.env
 ```
 
 | Variable | Default | What it does |
@@ -167,7 +178,7 @@ Claude looks in `~/.claude/skills` (every project) and `.claude/skills` (one pro
 
 Localhost or a LAN you trust. Don't put it behind a public tunnel or URL without adding auth first.
 
-Skill and agent ids are validated as strict slugs and checked for directory containment in [`server/src/lib/safePath.ts`](server/src/lib/safePath.ts), so a request can't escape the skills folder. That limits the damage — it isn't access control.
+Skill and agent ids are validated as strict slugs and checked for directory containment in [`app/server/src/lib/safePath.ts`](app/server/src/lib/safePath.ts), so a request can't escape the skills folder. That limits the damage — it isn't access control.
 
 Reaching it from your phone on the same Wi-Fi: `ipconfig getifaddr en0`, then open `http://<that-ip>:3002`.
 
@@ -180,21 +191,27 @@ Reaching it from your phone on the same Wi-Fi: `ipconfig getifaddr en0`, then op
 
 ```
 claude-skills-manager/
-├── bundled-skills/             # Hitman's Skill Set
+├── skills/                     # Hitman's Skill Set — just Markdown
 │   ├── README.md               # what each skill does + how to add your own
 │   ├── manifest.json           # which skills show up on the Starter Set page
 │   └── <skill-name>/SKILL.md
-├── server/                     # Express API (TypeScript)
-│   └── src/
-│       ├── lib/safePath.ts     # slug validation + directory containment
-│       ├── routes/             # skills, bundled, agents, usage, marketplace
-│       └── index.ts
-├── client/                     # React + Vite + shadcn/ui
-│   └── src/
-│       ├── pages/              # Skills, Starter, Marketplace, Usage, Agents
-│       ├── components/
-│       └── lib/
-├── scripts/usage.mjs           # CLI token/cost reporting
+├── app/                        # the skills manager
+│   ├── server/                 # Express API (TypeScript)
+│   │   └── src/
+│   │       ├── lib/safePath.ts # slug validation + directory containment
+│   │       ├── routes/         # skills, bundled, agents, usage, marketplace
+│   │       └── index.ts
+│   ├── client/                 # React + Vite + shadcn/ui
+│   │   └── src/
+│   │       ├── pages/          # Skills, Starter, Marketplace, Usage, Agents
+│   │       ├── components/
+│   │       └── lib/
+│   └── scripts/usage.mjs       # CLI token/cost reporting
+├── workflow/                   # agent workflow console (its own package)
+│   ├── README.md
+│   ├── server/ web/ shared/
+│   └── package.json
+├── .claude/                    # workflows, commands and agents the console runs
 ├── Dockerfile
 └── .env.example
 ```
@@ -256,7 +273,7 @@ docker run -p 3002:3002 \
 
 ## Adding a skill to the set
 
-Drop a folder with a `SKILL.md` into `bundled-skills/`, add its id to `bundled-skills/manifest.json`, and refresh the Starter Set page — no rebuild needed. Full instructions, including how to add an external fetch-on-install skill, are in [`bundled-skills/README.md`](bundled-skills/README.md).
+Drop a folder with a `SKILL.md` into `skills/`, add its id to `skills/manifest.json`, and refresh the Starter Set page — no rebuild needed. Full instructions, including how to add an external fetch-on-install skill, are in [`skills/README.md`](skills/README.md).
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). There's a skill for that in the box.
 

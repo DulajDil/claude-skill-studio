@@ -22,7 +22,7 @@ function skillRoots(repoPath: string): { dir: string; source: SkillInfo['source'
     { dir: path.join(repoPath, '.claude/skills'), source: 'repo' },
     { dir: path.join(home, '.claude/skills'), source: 'user' },
     { dir: process.env.SKILLS_DIR || path.join(home, '.claude-shared/skills'), source: 'user' },
-    { dir: path.join(LIBRARY_ROOT, 'bundled-skills'), source: 'bundled' },
+    { dir: path.join(LIBRARY_ROOT, 'skills'), source: 'bundled' },
   ];
 }
 

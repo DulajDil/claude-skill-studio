@@ -2,7 +2,7 @@
 description: "Workflow: Restructure code without changing behaviour — plan, approve, refactor in small green steps, simplify, review, verify, PR."
 argument-hint: <task, idea, ticket or bug report>
 ---
-<!-- Generated from .claude/workflows/refactor.yaml by tools/workflow-console. Edit the workflow (or save it in the console) instead of this file. -->
+<!-- Generated from .claude/workflows/refactor.yaml by the workflow console. Edit the workflow (or save it in the console) instead of this file. -->
 
 Run the **refactor** workflow on this task:
 
