@@ -9,7 +9,7 @@ Three folders, three things you might have come for:
 | Folder | What's in it | How to use it |
 |---|---|---|
 | [`skills/`](skills/) | 18 skills, plain Markdown — nothing to run | Copy the folders, or install them from the app |
-| [`app/`](app/) | The skills manager UI (React + Express) | `npm run dev` → <http://localhost:5173> |
+| [`app/`](app/) | The skills manager UI (React + Express) | `npm run dev` → <http://localhost:3002> |
 | [`workflow/`](workflow/) | The agent workflow console | `npm run console` → <http://localhost:5280> |
 
 ---
@@ -37,7 +37,7 @@ npm run install:all
 npm run dev
 ```
 
-Open <http://localhost:5173> → **Starter Set** → **Install all** → restart Claude Code.
+Open <http://localhost:3002> → **Starter Set** → **Install all** → restart Claude Code.
 
 ---
 
@@ -109,7 +109,7 @@ Needs Node.js 20+.
 
 ```bash
 npm run install:all   # root, server, and client deps
-npm run dev           # UI on :5173, API on :3002
+npm run dev           # skills manager (UI + API) on :3002, console on :5280
 ```
 
 | | |
@@ -119,7 +119,7 @@ npm run dev           # UI on :5173, API on :3002
 | `npm start` | Serve the built app and API together on `:3002` |
 | `npm run usage` | Token/cost report in the terminal |
 
-`npm run dev` starts all three: API, skills UI, and workflow console. Each folder is its own npm package, so you can also work in one on its own — `npm --prefix workflow run dev`.
+`npm run dev` starts both: the skills manager (UI and API on one port, with hot reload) and the workflow console. Each folder is its own npm package, so you can also work in one on its own — `npm --prefix workflow run dev`.
 
 ---
 

@@ -3,9 +3,8 @@
   "version": "1.0.0",
   "description": "Web UI to manage Claude AI Skills",
   "scripts": {
-    "dev": "concurrently -n api,client,console \"npm run dev:server\" \"npm run dev:client\" \"npm run console\"",
-    "dev:server": "npm --prefix app/server run dev",
-    "dev:client": "npm --prefix app/client run dev",
+    "dev": "concurrently -n app,console \"npm run dev:app\" \"npm run console\"",
+    "dev:app": "npm --prefix app/server run dev",
     "build": "npm --prefix app/client run build && npm --prefix app/server run build",
     "start": "npm --prefix app/server start",
     "install:all": "npm install && npm --prefix app/server install && npm --prefix app/client install && npm --prefix workflow install",

@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+import http from 'http';
 import { exec } from 'child_process';
 import dotenv from 'dotenv';
 import skillsRouter from './routes/skills';
@@ -112,14 +113,37 @@ app.post('/api/open-skills-folder', (_req, res) => {
   });
 });
 
-// Serve React build in production
-const clientDist = path.join(__dirname, '../../client/dist');
-app.use(express.static(clientDist));
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(clientDist, 'index.html'));
-});
+const clientDir = path.join(__dirname, '../../client');
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`Skills dir: ${process.env.SKILLS_DIR || path.join(process.env.HOME || '~', '.claude-shared/skills')}`);
-});
+async function start() {
+  const server = http.createServer(app);
+
+  if (process.env.NODE_ENV === 'development') {
+    // Dev: serve the React client through Vite on this same port, with hot reload.
+    // Vite is a client dependency, so resolve it from the client package.
+    process.env.VITE_CJS_IGNORE_WARNING = 'true';
+    const { createServer } = require(require.resolve('vite', { paths: [clientDir] })) as {
+      createServer: (config: object) => Promise<{ middlewares: express.RequestHandler }>;
+    };
+    const vite = await createServer({
+      root: clientDir,
+      appType: 'spa',
+      server: { middlewareMode: true, hmr: { server } },
+    });
+    app.use(vite.middlewares);
+  } else {
+    // Prod: serve the built client.
+    const clientDist = path.join(clientDir, 'dist');
+    app.use(express.static(clientDist));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
+  }
+
+  server.listen(PORT, () => {
+    console.log(`Skills manager running on http://localhost:${PORT}`);
+    console.log(`Skills dir: ${process.env.SKILLS_DIR || path.join(process.env.HOME || '~', '.claude-shared/skills')}`);
+  });
+}
+
+start();
