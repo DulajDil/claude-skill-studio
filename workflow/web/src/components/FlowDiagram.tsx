@@ -8,7 +8,7 @@ const PAD_X = 24;
 const TOP = 36;
 const LOOP_GAP = 24;
 
-const STATUS_STYLE: Record<string, { box: string; dot: string; label: string }> = {
+export const STATUS_STYLE: Record<string, { box: string; dot: string; label: string }> = {
   pending: { box: 'border-line-strong bg-paper-raised', dot: 'bg-ink-faint/50', label: 'pending' },
   running: { box: 'border-accent bg-accent-soft pulse-ring', dot: 'bg-accent', label: 'running' },
   done: { box: 'border-emerald-400 bg-emerald-50', dot: 'bg-emerald-500', label: 'done' },
@@ -18,7 +18,7 @@ const STATUS_STYLE: Record<string, { box: string; dot: string; label: string }> 
   skipped: { box: 'border-dashed border-line-strong bg-paper-sunk', dot: 'bg-ink-faint/40', label: 'skipped' },
 };
 
-function subtitle(step: Step, runModel?: string): string {
+export function subtitle(step: Step, runModel?: string): string {
   if (step.type === 'approve') return 'you approve';
   const model = runModel ?? step.model;
   const who = step.type === 'parallel' ? `${step.count} × ${step.agent}` : step.agent;

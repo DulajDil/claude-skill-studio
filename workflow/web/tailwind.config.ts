@@ -15,7 +15,10 @@ export default {
       colors: {
         paper: { DEFAULT: '#f7f4ee', raised: '#fdfbf7', sunk: '#efebe3', selected: '#ebe5da' },
         line: { DEFAULT: '#e3ddd2', strong: '#d3ccbf' },
-        ink: { DEFAULT: '#2b2925', soft: '#5f5a52', faint: '#8f897f' },
+        ink: { DEFAULT: '#2b2925', soft: '#5f5a52', faint: '#706a60' },
+        // Live-status accent and review-loop chip, both 4.5:1+ on the paper backgrounds.
+        ember: '#a8552c',
+        loop: { DEFAULT: '#7a5c1d', soft: '#fbf6ea' },
         accent: { DEFAULT: '#3d6fa8', soft: '#e8f0fa' },
       },
     },

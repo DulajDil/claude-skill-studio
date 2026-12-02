@@ -1,16 +1,24 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { MODEL_ID, SLUG, skillMentions } from '../../shared/schema.js';
 import { commonTools, loadAgents, setAgentModel } from './agents.js';
-import { HOST, LIBRARY_ROOT, PORT } from './config.js';
+import { DATA_DIR, HOST, LIBRARY_ROOT, PORT } from './config.js';
+
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+/** Spending cap for a run when neither the form nor the repo sets one. */
+const DEFAULT_BUDGET_USD = 25;
 import { listSkills } from './skills.js';
 import { addRepo, discoverRepos, getRepo, listRepos, normaliseReference, referencesInText, removeRepo, saveSettings } from './repos.js';
 import { RunManager, type RunEvent } from './runner.js';
+import { GateAssistant, runDiff } from './gate.js';
+import type { RunState } from '../../shared/schema.js';
 import { deleteWorkflow, listWorkflows, newWorkflowYaml, parseWorkflowYaml, readWorkflow, saveWorkflow } from './workflows.js';
 
 const runs = new RunManager();
 await runs.init();
+const gates = new GateAssistant(runs);
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -68,7 +76,11 @@ app.get('/api/repos/discover', h(async (_req, res) => {
 app.post('/api/repos', h(async (req, res) => res.status(201).json(await addRepo(String(req.body?.path ?? '')))));
 app.put('/api/repos/:id', h(async (req, res) => {
   const references = Array.isArray(req.body?.references) ? req.body.references.map(String).filter((r: string) => r.trim()) : [];
-  res.json(await saveSettings(String(req.params.id), { references, notes: String(req.body?.notes ?? '') }));
+  const skills = Array.isArray(req.body?.skills) ? req.body.skills.map(String).map((k: string) => k.trim().replace(/^\//, '')).filter(Boolean) : [];
+  const budgetUsd = Number(req.body?.budgetUsd) > 0 ? Number(req.body.budgetUsd) : undefined;
+  const model = req.body?.model ? String(req.body.model) : undefined;
+  if (model && !MODEL_ID.test(model)) return res.status(400).json({ error: 'Invalid model' });
+  res.json(await saveSettings(String(req.params.id), { references, notes: String(req.body?.notes ?? ''), skills, budgetUsd, model }));
 }));
 app.delete('/api/repos/:id', h(async (req, res) => {
   await removeRepo(String(req.params.id));
@@ -106,6 +118,18 @@ app.get('/api/runs', h(async (req, res) => {
   res.json(runs.list().filter((r) => (!workflow || r.workflow === workflow) && (!repo || r.repoId === repo)));
 }));
 
+/** A file for a run's agents to read. Kept under the console's data folder, outside every repo, and named as uploaded. */
+app.post('/api/uploads', express.raw({ type: () => true, limit: '50mb' }), h(async (req, res) => {
+  const name = path.basename(String(req.query.name ?? '')).replace(/[^\w.\- ()]+/g, '_').slice(0, 120);
+  if (!name || name.startsWith('.')) return res.status(400).json({ error: 'A file name is required' });
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: `${name} is empty` });
+  const dir = path.join(UPLOADS_DIR, `${new Date().toISOString().slice(0, 10)}-${randomBytes(4).toString('hex')}`);
+  await fs.mkdir(dir, { recursive: true });
+  const full = path.join(dir, name);
+  await fs.writeFile(full, req.body);
+  res.status(201).json({ name, path: full, size: req.body.length });
+}));
+
 app.post('/api/runs', h(async (req, res) => {
   const name = String(req.body?.workflow ?? '');
   const wf = SLUG.test(name) ? await readWorkflow(name) : null;
@@ -119,10 +143,19 @@ app.post('/api/runs', h(async (req, res) => {
   const references = [...new Set([...requested.map((r) => normaliseReference(r)), ...referencesInText(task)])].filter((r): r is string => r !== null);
   // Skills: every `/name` in the task that is a real skill for this repo.
   const known = new Set((await listSkills(repo.path)).map((k) => k.name));
-  const skills = skillMentions(task).filter((k) => known.has(k));
-  const model = req.body?.model ? String(req.body.model) : undefined;
+  // Plus the repo's own default skills (for example pr-lessons for one team's repos).
+  const skills = [...new Set([...skillMentions(task), ...(repo.skills ?? [])])].filter((k) => known.has(k));
+  const model = req.body?.model ? String(req.body.model) : repo.model;
   if (model && !MODEL_ID.test(model)) return res.status(400).json({ error: 'Invalid model' });
-  res.status(201).json(await runs.start(wf.workflow, task, Boolean(req.body?.dryRun), repo, references, skills, model));
+  const attached = Array.isArray(req.body?.attachments) ? req.body.attachments.map(String) : [];
+  if (attached.some((p: string) => !p.startsWith(UPLOADS_DIR + path.sep) || path.resolve(p) !== p)) return res.status(400).json({ error: 'Attachments must be files uploaded to this console' });
+  const fullTask = attached.length
+    ? `${task}\n\n## Attached files\nPart of the task. Read each one in full before you start:\n${attached.map((p: string) => `- ${p}`).join('\n')}`
+    : task;
+  const budgetUsd = Number(req.body?.budgetUsd) > 0 ? Number(req.body.budgetUsd) : repo.budgetUsd ?? DEFAULT_BUDGET_USD;
+  const startAt = req.body?.startAt ? new Date(String(req.body.startAt)) : undefined;
+  if (startAt && (Number.isNaN(startAt.getTime()) || startAt.getTime() > Date.now() + 7 * 24 * 3600 * 1000)) return res.status(400).json({ error: 'Start time must be within the next 7 days' });
+  res.status(201).json(await runs.start(wf.workflow, fullTask, Boolean(req.body?.dryRun), repo, references, skills, model, { budgetUsd, startAt: startAt && startAt.getTime() > Date.now() + 30_000 ? startAt.toISOString() : undefined }));
 }));
 
 const runOr404 = (req: Request) => {
@@ -132,10 +165,38 @@ const runOr404 = (req: Request) => {
 };
 
 app.get('/api/runs/:id', h(async (req, res) => res.json(runOr404(req))));
-app.post('/api/runs/:id/approve', h(async (req, res) => res.json(await runs.approve(runOr404(req).id))));
-app.post('/api/runs/:id/reject', h(async (req, res) => res.json(await runs.reject(runOr404(req).id, String(req.body?.feedback ?? '')))));
+// The gate's chat goes to the next step with the decision, so what was agreed there is what gets built.
+const withChat = async (run: RunState, text: string) => {
+  const chat = run.approval ? await gates.handoff(run, run.approval.stepId) : '';
+  return text.trim() && chat ? `${text.trim()}\n\n${chat}` : text.trim() || chat;
+};
+app.post('/api/runs/:id/approve', h(async (req, res) => {
+  const run = runOr404(req);
+  res.json(await runs.approve(run.id, await withChat(run, String(req.body?.notes ?? ''))));
+}));
+app.post('/api/runs/:id/reject', h(async (req, res) => {
+  const run = runOr404(req);
+  const feedback = String(req.body?.feedback ?? '');
+  res.json(await runs.reject(run.id, feedback.trim() ? await withChat(run, feedback) : feedback));
+}));
+app.post('/api/runs/:id/summary', h(async (req, res) => res.json({ text: await gates.summary(runOr404(req), String(req.body?.step ?? '')) })));
+app.get('/api/runs/:id/chat', h(async (req, res) => res.json(await gates.transcript(runOr404(req), String(req.query.gate ?? '')))));
+app.post('/api/runs/:id/chat', h(async (req, res) =>
+  res.json(await gates.chat(runOr404(req), String(req.body?.gate ?? ''), String(req.body?.step ?? ''), String(req.body?.message ?? ''))),
+));
+app.get('/api/jira/mine', h(async (_req, res) => res.json(await gates.myTickets())));
+app.post('/api/jira/ticket', h(async (req, res) => {
+  const workflows = (await listWorkflows()).filter((w) => w.workflow).map((w) => ({ name: w.name, description: w.workflow!.description }));
+  res.json(await gates.ticket(String(req.body?.key ?? '').trim().toUpperCase(), workflows));
+}));
+app.post('/api/runs/:id/next-run', h(async (req, res) => res.json({ task: await gates.nextRun(runOr404(req)) })));
+app.get('/api/runs/:id/diff', h(async (req, res) => {
+  const run = runOr404(req);
+  if (!run.worktree && !run.definition.inPlace) return res.status(400).json({ error: 'This run has no working copy to diff' });
+  res.json(await runDiff(run));
+}));
 app.post('/api/runs/:id/stop', h(async (req, res) => res.json(await runs.stop(runOr404(req).id))));
-app.post('/api/runs/:id/rerun', h(async (req, res) => res.json(await runs.rerunFrom(runOr404(req).id, String(req.body?.stepId ?? '')))));
+app.post('/api/runs/:id/rerun', h(async (req, res) => res.json(await runs.rerunFrom(runOr404(req).id, String(req.body?.stepId ?? ''), String(req.body?.notes ?? '')))));
 app.post('/api/runs/:id/publish', h(async (req, res) => res.json(await runs.publishLater(runOr404(req).id))));
 app.post('/api/runs/:id/resume', h(async (req, res) => res.json(await runs.resume(runOr404(req).id))));
 app.post('/api/runs/:id/permission', h(async (req, res) =>
@@ -163,7 +224,8 @@ app.get('/api/runs/:id/events', h(async (req, res) => {
   for (const entry of (await runs.readLog(run.id)).slice(-2000)) send({ type: 'log', entry });
   const onEvent = (id: string, event: RunEvent) => id === run.id && send(event);
   runs.on('event', onEvent);
-  const ping = setInterval(() => res.write(': ping\n\n'), 20_000);
+  // A visible heartbeat: the page reconnects when it stops hearing one (a dev proxy can leave a dead stream open).
+  const ping = setInterval(() => res.write('data: {"type":"ping"}\n\n'), 15_000);
   req.on('close', () => {
     clearInterval(ping);
     runs.off('event', onEvent);

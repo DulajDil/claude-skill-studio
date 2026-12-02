@@ -12,6 +12,40 @@ interface Props {
 
 const SOURCE_LABEL: Record<SkillInfo['source'], string> = { repo: 'repo', user: 'yours', bundled: 'starter set' };
 
+/** Skills whose name or description contains `text`, name-prefix matches first. */
+export function matchSkills(skills: SkillInfo[], text: string, exclude: string[] = []): SkillInfo[] {
+  const q = text.toLowerCase();
+  return skills
+    .filter((s) => !exclude.includes(s.name) && (s.name.includes(q) || s.description.toLowerCase().includes(q)))
+    .sort((a, b) => Number(!a.name.startsWith(q)) - Number(!b.name.startsWith(q)) || a.name.localeCompare(b.name))
+    .slice(0, 8);
+}
+
+/** The dropdown of matching skills shown under a skill field. */
+export function SkillMenu({ id, matches, active, onPick, onHover }: { id: string; matches: SkillInfo[]; active: number; onPick: (name: string) => void; onHover: (i: number) => void }) {
+  return (
+    <ul id={id} role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-[320px] overflow-y-auto rounded-lg border border-line bg-paper-raised py-1 shadow-lg">
+      {matches.map((s, i) => (
+        <li
+          key={s.name}
+          role="option"
+          aria-selected={i === active}
+          className={`flex cursor-pointer items-baseline gap-3 px-3 py-1.5 ${i === active ? 'bg-paper-selected' : 'hover:bg-paper'}`}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onPick(s.name);
+          }}
+          onMouseEnter={() => onHover(i)}
+        >
+          <span className="shrink-0 font-mono text-[13px] text-ink">/{s.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-ink-faint">{s.description}</span>
+          <span className="shrink-0 text-[10.5px] uppercase tracking-wide text-ink-faint">{SOURCE_LABEL[s.source]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A textarea where typing "/" opens a skill picker, like Claude Code's slash
  * menu. Picked skills appear as "/name" in the text; the run loads every one.
@@ -21,14 +55,7 @@ export function SkillTextarea({ value, onChange, skills, placeholder, className 
   const [query, setQuery] = useState<{ start: number; text: string } | null>(null);
   const [active, setActive] = useState(0);
 
-  const matches = useMemo(() => {
-    if (!query) return [];
-    const q = query.text.toLowerCase();
-    return skills
-      .filter((s) => s.name.includes(q) || s.description.toLowerCase().includes(q))
-      .sort((a, b) => Number(!a.name.startsWith(q)) - Number(!b.name.startsWith(q)) || a.name.localeCompare(b.name))
-      .slice(0, 8);
-  }, [query, skills]);
+  const matches = useMemo(() => (query ? matchSkills(skills, query.text) : []), [query, skills]);
 
   /** Is the caret right after "/partial" at a word start? */
   const detect = (el: HTMLTextAreaElement) => {
@@ -93,27 +120,7 @@ export function SkillTextarea({ value, onChange, skills, placeholder, className 
           aria-controls="skill-menu"
           aria-autocomplete="list"
         />
-        {query && matches.length > 0 && (
-          <ul id="skill-menu" role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-[320px] overflow-y-auto rounded-lg border border-line bg-paper-raised py-1 shadow-lg">
-            {matches.map((s, i) => (
-              <li
-                key={s.name}
-                role="option"
-                aria-selected={i === active}
-                className={`flex cursor-pointer items-baseline gap-3 px-3 py-1.5 ${i === active ? 'bg-paper-selected' : 'hover:bg-paper'}`}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  pick(s.name);
-                }}
-                onMouseEnter={() => setActive(i)}
-              >
-                <span className="shrink-0 font-mono text-[13px] text-ink">/{s.name}</span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-ink-faint">{s.description}</span>
-                <span className="shrink-0 text-[10.5px] uppercase tracking-wide text-ink-faint">{SOURCE_LABEL[s.source]}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {query && matches.length > 0 && <SkillMenu id="skill-menu" matches={matches} active={active} onPick={pick} onHover={setActive} />}
         {query && matches.length === 0 && skills.length > 0 && (
           <div className="absolute left-0 top-full z-20 mt-1 rounded-lg border border-line bg-paper-raised px-3 py-2 text-[12.5px] text-ink-faint shadow-lg">No skill matches “/{query.text}”</div>
         )}

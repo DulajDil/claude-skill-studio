@@ -152,6 +152,12 @@ export interface RepoSettings {
   references: string[];
   /** Stack, checks, conventions, threat model: given to every agent working on this repo. */
   notes: string;
+  /** Skills every run in this repo gets (for example pr-lessons for one team's repos). */
+  skills?: string[];
+  /** Default spending cap for a run in this repo, in USD. */
+  budgetUsd?: number;
+  /** Default model for every step of a run in this repo (alias or id). */
+  model?: string;
 }
 
 export interface RepoInfo extends RepoSettings {
@@ -216,7 +222,7 @@ export interface Verdict {
   findings: Finding[];
 }
 
-export type RunStatus = 'running' | 'awaiting_approval' | 'awaiting_permission' | 'completed' | 'failed' | 'stopped' | 'interrupted';
+export type RunStatus = 'scheduled' | 'running' | 'awaiting_approval' | 'awaiting_permission' | 'completed' | 'failed' | 'stopped' | 'interrupted';
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'awaiting_approval' | 'skipped' | 'changes_requested';
 
 export interface Attempt {
@@ -239,7 +245,7 @@ export interface StepState {
 
 export interface PendingApproval {
   stepId: string;
-  kind: 'approve' | 'max_loops' | 'unparsed_verdict' | 'no_changes';
+  kind: 'approve' | 'max_loops' | 'unparsed_verdict' | 'no_changes' | 'budget';
   message: string;
 }
 
@@ -266,6 +272,10 @@ export interface RunState {
   definition: Workflow;
   task: string;
   dryRun: boolean;
+  /** Spending cap in USD: the run pauses for you when it reaches it. Unset means no cap. */
+  budgetUsd?: number;
+  /** A scheduled run starts at this time (ISO). */
+  startAt?: string;
   status: RunStatus;
   currentIndex: number;
   repoRoot: string;

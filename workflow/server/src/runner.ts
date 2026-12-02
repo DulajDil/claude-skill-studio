@@ -24,6 +24,9 @@ import { checkToolCall, type GuardContext } from './guard.js';
 import { ensureReferences } from './references.js';
 import { readSettings } from './repos.js';
 import { resolveSkill } from './skills.js';
+import { mcpServersFor, mcpToolAllowed } from './mcp.js';
+import { repoNode } from './node.js';
+import { branchName, freeBranch } from './branches.js';
 
 const exec = promisify(execFile);
 const MAX_DIFF_CHARS = 80_000;
@@ -119,6 +122,7 @@ export class RunManager extends EventEmitter {
           await fs.writeFile(path.join(RUNS_DIR, id, 'state.json'), JSON.stringify(run, null, 2));
         }
         this.runs.set(run.id, run);
+        if (run.status === 'scheduled') this.arm(run);
       } catch {
         /* not a run folder */
       }
@@ -148,7 +152,16 @@ export class RunManager extends EventEmitter {
 
   // ---------------------------------------------------------------- lifecycle
 
-  async start(definition: Workflow, task: string, dryRun: boolean, repo: RepoInfo, references: string[], skills: string[] = [], model?: string): Promise<RunState> {
+  async start(
+    definition: Workflow,
+    task: string,
+    dryRun: boolean,
+    repo: RepoInfo,
+    references: string[],
+    skills: string[] = [],
+    model?: string,
+    opts: { budgetUsd?: number; startAt?: string } = {},
+  ): Promise<RunState> {
     const agents = await loadAgents(repo.path);
     for (const step of definition.steps) {
       if (step.type !== 'approve' && !agents.has(step.agent)) throw Object.assign(new Error(`Unknown agent "${step.agent}" in step "${step.id}"`), { status: 400 });
@@ -162,7 +175,7 @@ export class RunManager extends EventEmitter {
     let base = await defaultBranch(repo.path);
     if (!definition.readOnly && !definition.inPlace) {
       base = await currentBranch(repo.path);
-      const branch = `wf/${id}`;
+      const branch = await freeBranch(repo.path, branchName({ task, workflow: definition.name }));
       const wtDir = worktreesDirFor(repo.path);
       const wtPath = path.join(wtDir, id);
       await fs.mkdir(wtDir, { recursive: true });
@@ -182,7 +195,9 @@ export class RunManager extends EventEmitter {
       definition,
       task,
       dryRun,
-      status: 'running',
+      budgetUsd: opts.budgetUsd,
+      startAt: opts.startAt,
+      status: opts.startAt ? 'scheduled' : 'running',
       currentIndex: 0,
       repoRoot: repo.path,
       cwd,
@@ -199,16 +214,59 @@ export class RunManager extends EventEmitter {
     this.runs.set(id, run);
     await fs.writeFile(path.join(this.runDir(id), 'task.md'), `# Task\n\n${task}\n`);
     await this.save(run);
-    this.log(run, { stepId: '-', attempt: 0, kind: 'system', text: `Repo ${repo.name} (${repo.path}) · ${worktree ? `worktree ${worktree.path} on branch ${worktree.branch} (from ${worktree.base})` : definition.inPlace ? `in place on ${await currentBranch(repo.path)} (your checkout, uncommitted changes included) · PR base ${base}` : 'read-only, no worktree'}${references.length ? ` · references: ${references.join(', ')}` : ''}${skills.length ? ` · skills: ${skills.map((k) => `/${k}`).join(', ')}` : ''}${model ? ` · model for every step: ${model}` : ''}` });
-    void this.drive(run);
+    this.log(run, { stepId: '-', attempt: 0, kind: 'system', text: `Repo ${repo.name} (${repo.path}) · ${worktree ? `worktree ${worktree.path} on branch ${worktree.branch} (from ${worktree.base})` : definition.inPlace ? `in place on ${await currentBranch(repo.path)} (your checkout, uncommitted changes included) · PR base ${base}` : 'read-only, no worktree'}${references.length ? ` · references: ${references.join(', ')}` : ''}${skills.length ? ` · skills: ${skills.map((k) => `/${k}`).join(', ')}` : ''}${model ? ` · model for every step: ${model}` : ''}${opts.budgetUsd ? ` · budget $${opts.budgetUsd}` : ''}` });
+    if (opts.startAt) {
+      this.log(run, { stepId: '-', attempt: 0, kind: 'system', text: `Scheduled to start at ${new Date(opts.startAt).toLocaleString()}` });
+      this.arm(run);
+    } else void this.drive(run);
     return run;
   }
 
-  async approve(id: string): Promise<RunState> {
+  /** Start a scheduled run when its time comes (now, if the console was down then). */
+  private arm(run: RunState): void {
+    const wait = Math.max(0, Date.parse(run.startAt ?? '') - Date.now());
+    setTimeout(() => {
+      if (run.status !== 'scheduled') return;
+      run.status = 'running';
+      this.log(run, { stepId: '-', attempt: 0, kind: 'system', text: 'Scheduled start' });
+      void this.save(run).then(() => this.drive(run));
+    }, wait);
+  }
+
+  /** What's left of the run's budget, in USD, or undefined when it has none. */
+  private remaining(run: RunState): number | undefined {
+    return run.budgetUsd ? run.budgetUsd - run.totalCostUsd : undefined;
+  }
+
+  private overBudgetMessage(run: RunState, stepId: string): string {
+    return `Spent $${run.totalCostUsd.toFixed(2)} of this run's $${run.budgetUsd?.toFixed(2)} budget, so it paused before finishing "${stepId}". Add more to carry on from here, or stop the run.`;
+  }
+
+  /** Spend outside a step (gate summaries and chat) still counts toward the run's total. */
+  async addCost(run: RunState, usd: number): Promise<void> {
+    run.totalCostUsd += usd;
+    await this.save(run);
+  }
+
+  async approve(id: string, notes = ''): Promise<RunState> {
     const run = this.mustGet(id);
     if (run.status !== 'awaiting_approval' || !run.approval) throw Object.assign(new Error('Run is not waiting for approval'), { status: 409 });
     const { stepId, kind } = run.approval;
-    this.log(run, { stepId, attempt: 0, kind: 'human', text: kind === 'approve' ? 'Approved' : 'Approved: continue past this gate' });
+    if (kind === 'budget') {
+      const add = Number(notes) > 0 ? Number(notes) : run.budgetUsd ?? 10;
+      run.budgetUsd = run.totalCostUsd + add;
+      run.steps[stepId].status = 'pending';
+      run.approval = undefined;
+      run.status = 'running';
+      this.log(run, { stepId, attempt: 0, kind: 'human', text: `Added $${add.toFixed(2)}: budget is now $${run.budgetUsd.toFixed(2)}` });
+      await this.save(run);
+      void this.drive(run, 'resume');
+      return run;
+    }
+    const steps = run.definition.steps;
+    const next = steps.slice(steps.findIndex((s) => s.id === stepId) + 1).find((s) => s.type !== 'approve');
+    if (notes.trim() && next) run.pendingFeedback[next.id] = `Approved at "${stepId}" with these notes. Follow them:\n${notes.trim()}`;
+    this.log(run, { stepId, attempt: 0, kind: 'human', text: `${kind === 'approve' ? 'Approved' : 'Approved: continue past this gate'}${notes.trim() ? ` → ${next?.id ?? 'end'}: ${notes.trim()}` : ''}` });
     if (kind === 'no_changes') {
       run.noChangesAck = true;
       run.steps[stepId].status = 'skipped';
@@ -226,6 +284,7 @@ export class RunManager extends EventEmitter {
   async reject(id: string, feedback: string): Promise<RunState> {
     const run = this.mustGet(id);
     if (run.status !== 'awaiting_approval' || !run.approval) throw Object.assign(new Error('Run is not waiting for approval'), { status: 409 });
+    if (run.approval.kind === 'budget') throw Object.assign(new Error('Add to the budget, or stop the run'), { status: 409 });
     if (!feedback.trim()) throw Object.assign(new Error('Feedback is required to reject'), { status: 400 });
     const steps = run.definition.steps;
     const { stepId, kind } = run.approval;
@@ -324,6 +383,8 @@ export class RunManager extends EventEmitter {
           continue;
         }
 
+        if (step.type === 'agent' && step.publish && !run.dryRun && run.worktree) await this.nameBranchFromTitle(run, step.id);
+
         if (step.type === 'agent' && step.publish && run.dryRun) {
           run.steps[step.id].status = 'skipped';
           this.log(run, { stepId: step.id, attempt: 0, kind: 'system', text: 'Dry run: publish skipped. Nothing was pushed.' });
@@ -339,6 +400,12 @@ export class RunManager extends EventEmitter {
         }
 
         if (run.definition.inPlace) await this.ensureFeatureBranch(run);
+
+        const left = this.remaining(run);
+        if (left !== undefined && left <= 0.01) {
+          await this.pause(run, step.id, 'budget', this.overBudgetMessage(run, step.id));
+          return;
+        }
 
         const verdict = await this.runAgentStep(run, step, reason);
         reason = 'initial';
@@ -378,6 +445,11 @@ export class RunManager extends EventEmitter {
       }
     } catch (err) {
       if ((run.status as RunState['status']) === 'stopped') return;
+      const step = steps[run.currentIndex];
+      if ((err as { overBudget?: boolean }).overBudget && step) {
+        await this.pause(run, step.id, 'budget', this.overBudgetMessage(run, step.id));
+        return;
+      }
       run.status = 'failed';
       run.error = (err as Error).message;
       this.log(run, { stepId: steps[run.currentIndex]?.id ?? '-', attempt: 0, kind: 'error', text: run.error });
@@ -390,21 +462,26 @@ export class RunManager extends EventEmitter {
    * switch to a new feature branch first (uncommitted changes come along), so
    * nothing is ever committed to the default branch.
    */
+  /** Give a worktree branch the PR's name before it's pushed: `feat(payrta): …` → `feat/payrta-…`. A pushed branch keeps its name. */
+  private async nameBranchFromTitle(run: RunState, stepId: string): Promise<void> {
+    const worktree = run.worktree!;
+    const writer = run.definition.steps.find((s) => s.type !== 'approve' && s.agent === 'pr-writer');
+    const title = writer ? /^TITLE:\s*(.+)$/m.exec(await this.readStepOutput(run, writer.id))?.[1] : undefined;
+    if (!title) return;
+    const pushed = (await git(run.cwd, 'ls-remote', '--heads', 'origin', worktree.branch).catch(() => '')).trim();
+    if (pushed) return;
+    const wanted = await freeBranch(run.cwd, branchName({ title }), worktree.branch);
+    if (wanted === worktree.branch) return;
+    await git(run.cwd, 'branch', '-m', worktree.branch, wanted);
+    this.log(run, { stepId, attempt: 0, kind: 'system', text: `Renamed branch "${worktree.branch}" to "${wanted}" to match the PR title` });
+    worktree.branch = wanted;
+    await this.save(run);
+  }
+
   private async ensureFeatureBranch(run: RunState): Promise<void> {
     const head = await currentBranch(run.cwd);
     if (!PROTECTED.test(head) && head !== run.base) return;
-    const words = run.task
-      .replace(/(^|\s)\/[a-z0-9-]+/g, ' ') // drop /skill mentions
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim()
-      .split(' ')
-      .filter((w) => w.length > 1 && !['the', 'and', 'for', 'with', 'this', 'that', 'using', 'well', 'as', 'to', 'of', 'in', 'on', 'my', 'a', 'an', 'it', 'pr'].includes(w))
-      .slice(0, 5);
-    const slug = words.join('-').slice(0, 40).replace(/-+$/, '') || run.workflow;
-    const existing = await git(run.cwd, 'branch', '--list', '--format=%(refname:short)').catch(() => '');
-    let branch = `feature/${slug}`;
-    for (let n = 2; existing.split('\n').includes(branch); n++) branch = `feature/${slug}-${n}`;
+    const branch = await freeBranch(run.cwd, branchName({ task: run.task, workflow: run.workflow }));
     await git(run.cwd, 'switch', '-c', branch);
     this.log(run, { stepId: '-', attempt: 0, kind: 'system', text: `Was on "${head}": created and switched to feature branch "${branch}" (uncommitted changes carried over).` });
     await this.save(run);
@@ -420,7 +497,7 @@ export class RunManager extends EventEmitter {
   }
 
   /** Restart a finished/failed/stopped run from a given step; later steps go back to pending. */
-  async rerunFrom(id: string, stepId: string): Promise<RunState> {
+  async rerunFrom(id: string, stepId: string, notes = ''): Promise<RunState> {
     const run = this.mustGet(id);
     if (['running', 'awaiting_permission'].includes(run.status) || this.live.get(id)?.aborts.size) {
       throw Object.assign(new Error('Stop the run before re-running a step'), { status: 409 });
@@ -429,11 +506,12 @@ export class RunManager extends EventEmitter {
     const at = steps.findIndex((s) => s.id === stepId);
     if (at < 0) throw Object.assign(new Error(`No step "${stepId}"`), { status: 400 });
     for (const s of steps.slice(at)) run.steps[s.id].status = 'pending';
+    if (notes.trim()) run.pendingFeedback[stepId] = notes.trim();
     run.approval = undefined;
     run.error = undefined;
     run.currentIndex = at;
     run.status = 'running';
-    this.log(run, { stepId, attempt: 0, kind: 'human', text: `Re-run from "${stepId}"` });
+    this.log(run, { stepId, attempt: 0, kind: 'human', text: `Re-run from "${stepId}"${notes.trim() ? `: ${notes.trim()}` : ''}` });
     await this.save(run);
     void this.drive(run, 'resume');
     return run;
@@ -467,7 +545,7 @@ export class RunManager extends EventEmitter {
     return run;
   }
 
-  private async pause(run: RunState, stepId: string, kind: 'max_loops' | 'unparsed_verdict' | 'no_changes', message: string) {
+  private async pause(run: RunState, stepId: string, kind: 'max_loops' | 'unparsed_verdict' | 'no_changes' | 'budget', message: string) {
     run.status = 'awaiting_approval';
     run.approval = { stepId, kind, message };
     await this.save(run);
@@ -551,6 +629,12 @@ export class RunManager extends EventEmitter {
     attempt.files.unshift(attemptFile);
     if (merged) attempt.verdict = merged.verdict;
 
+    if (failed?.error && /error_max_budget_usd|maximum budget/i.test(failed.error)) {
+      attempt.error = 'stopped at the budget';
+      state.status = 'pending';
+      await this.save(run);
+      throw Object.assign(new Error(`Step "${step.id}" reached the run's budget`), { overBudget: true });
+    }
     if (failed) {
       attempt.error = failed.error;
       state.status = 'failed';
@@ -665,6 +749,9 @@ export class RunManager extends EventEmitter {
     }
     const guard: GuardContext = { cwd: run.cwd, readOnly, publishBranch };
     const log = (kind: LogEntry['kind'], text: string) => this.log(run, { stepId: step.id, attempt: attempt.n, focus, kind, text });
+    const mcpServers = await mcpServersFor(Object.keys(agent.mcp ?? {}), run.repoRoot);
+    const node = await repoNode(run.cwd);
+    if (node && !focus) log('system', `Node ${node.version} from the repo's .nvmrc`);
 
     const options: Options = {
       cwd: run.cwd,
@@ -675,20 +762,25 @@ export class RunManager extends EventEmitter {
       projectConfigRoot: run.worktree ? run.repoRoot : undefined,
       settingSources: ['project'],
       systemPrompt: { type: 'preset', preset: 'claude_code', append: agent.prompt },
-      tools: agent.tools ?? { type: 'preset', preset: 'claude_code' },
+      tools: agent.tools ? agent.tools.filter((t) => !t.startsWith('mcp__')) : { type: 'preset', preset: 'claude_code' },
+      ...(Object.keys(mcpServers).length ? { mcpServers } : {}),
       disallowedTools: readOnly ? ['Edit', 'Write', 'NotebookEdit', 'MultiEdit'] : undefined,
       // Run override → step → agent default.
       model: run.model ?? step.model ?? agent.model,
+      // The SDK stops the query when it would pass the run's budget; parallel agents share what's left.
+      ...(this.remaining(run) !== undefined ? { maxBudgetUsd: Math.max(0.05, this.remaining(run)! / (step.type === 'parallel' ? step.count : 1)) } : {}),
       permissionMode: 'default',
       abortController: abort,
-      env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: 'workflow-console/0.1' },
+      env: { ...process.env, ...(node ? { PATH: `${node.bin}${path.delimiter}${process.env.PATH ?? ''}` } : {}), CLAUDE_AGENT_SDK_CLIENT_APP: 'workflow-console/0.1' },
       hooks: {
         PreToolUse: [
           {
             hooks: [
               async (input) => {
                 if (input.hook_event_name !== 'PreToolUse') return {};
-                let verdict = checkToolCall(input.tool_name, input.tool_input, guard);
+                let verdict = mcpToolAllowed(input.tool_name, agent.tools)
+                  ? checkToolCall(input.tool_name, input.tool_input, guard)
+                  : ({ ok: false, reason: `${input.tool_name} isn't in the ${agent.name} agent's tools` } as const);
                 // Commits and pushes must never land on the default branch, whatever the command looks like.
                 const command = input.tool_name === 'Bash' ? String((input.tool_input as { command?: string })?.command ?? '') : '';
                 if (verdict.ok && /\bgit\s+(commit|push|merge|rebase|cherry-pick|am)\b/.test(command)) {

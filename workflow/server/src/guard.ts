@@ -33,6 +33,18 @@ const READ_ONLY_COMMANDS: RegExp[] = [
   /^npx (tsc|vitest|jest|eslint|prettier --check|cdk synth)\b/,
   /^node (--version|-v)\b/,
   /^curl\b(?=.*https?:\/\/(localhost|127\.0\.0\.1)[:/])(?!.*\s(-o|--output|-T|--upload-file)\b)/,
+  // Reading NanoConnect's run logs: S3 objects only to stdout, CloudWatch reads, and decompressing through a pipe.
+  /^aws s3 ls\b/,
+  /^aws s3 cp s3:\/\/\S+ -(\s+--profile\s+\S+|\s+--region\s+\S+)*\s*$/,
+  /^aws logs (describe-log-groups|describe-log-streams|filter-log-events|get-log-events|start-query|get-query-results)\b/,
+  /^aws configure list-profiles\s*$/,
+  /^aws sts get-caller-identity\b/,
+  /^(gunzip -c|gzip -dc|zcat)\b/,
+  // Reading pull requests and their review threads; GraphQL queries only, never mutations.
+  /^gh pr (view|diff|checks|list|status)\b/,
+  /^gh api (?!graphql\b)(?!.*(-X|--method)\s*(POST|PATCH|PUT|DELETE))(?!.*\s-(f|F|-field|-raw-field|-input)\b)\S/,
+  /^gh api graphql\b(?!.*\bmutation\b)/,
+  /^gh repo view\b/,
 ];
 
 /**
@@ -81,9 +93,16 @@ function checkBash(command: string, ctx: GuardContext): GuardResult {
         return { ok: false, reason: `push only the run branch explicitly: git push -u origin ${ctx.publishBranch}` };
       }
     }
-    if (/^gh\s+pr\s+(merge|close|edit)\b/.test(seg)) return { ok: false, reason: `"${seg.split(/\s+/).slice(0, 3).join(' ')}" is not allowed` };
+    if (/^gh\s+pr\s+(merge|close|edit|comment|review|ready|reopen)\b/.test(seg)) return { ok: false, reason: `"${seg.split(/\s+/).slice(0, 3).join(' ')}" is not allowed` };
     if (/^gh\s+pr\s+create\b/.test(seg) && !ctx.publishBranch) return { ok: false, reason: 'gh pr create is only allowed in a publish step' };
-    if (/^gh\s+(repo|release|api|secret|workflow)\b/.test(seg)) return { ok: false, reason: 'gh repo/release/api/secret/workflow commands are not allowed' };
+    if (/^gh\s+(repo|release|secret|workflow)\b/.test(seg) && !/^gh repo view\b/.test(seg)) return { ok: false, reason: 'gh repo/release/secret/workflow commands are not allowed' };
+    if (/^gh\s+api\b/.test(seg)) {
+      const graphql = /^gh\s+api\s+graphql\b/.test(seg);
+      const writes = graphql ? /\bmutation\b/.test(seg) : /(-X|--method)\s*(POST|PATCH|PUT|DELETE)\b/i.test(seg) || /\s-(f|F|-field|-raw-field|-input)\b/.test(seg);
+      // The one write a run may make through the API: resolving review threads it fixed, when publishing.
+      const resolvesThreads = graphql && /\bresolveReviewThread\b/.test(seg) && !/\b(add|delete|update|merge|close|create|dismiss|submit|enable|disable|lock|minimize)[A-Z]\w*\s*\(/.test(seg);
+      if (writes && !(ctx.publishBranch && resolvesThreads)) return { ok: false, reason: 'gh api may only read (and, in a publish step, resolve review threads)' };
+    }
     if (/^git\s+(checkout|switch)\b/.test(seg) && seg.split(/\s+/).some((a) => PROTECTED_BRANCHES.test(a))) {
       return { ok: false, reason: 'switching to the default branch is not allowed; stay on the run branch' };
     }

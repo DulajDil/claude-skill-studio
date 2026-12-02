@@ -9,47 +9,57 @@ interface Props {
   onChanged: (selectId?: string) => Promise<void>;
 }
 
-export function RepoPicker({ repos, selected, onSelect, onChanged }: Props) {
-  const [dialog, setDialog] = useState<'add' | 'settings'>();
+/** Confirm, then drop a repo from the console's list (nothing on disk is touched). Returns true if removed. */
+async function confirmRemove(repo: RepoInfo): Promise<boolean> {
+  if (repo.isLibrary) return false;
+  if (!window.confirm(`Remove ${repo.name} from the console?\n\nNothing on disk is deleted: the repo, its branches and worktrees stay where they are.`)) return false;
+  try {
+    await api.removeRepo(repo.id);
+    return true;
+  } catch (e) {
+    window.alert((e as Error).message);
+    return false;
+  }
+}
 
+/** The repo dropdown in the run form, with add, settings (reference repos and notes) and remove. */
+export function RepoSelect({ repos, selected, onSelect, onChanged }: Props) {
+  const [dialog, setDialog] = useState<'add' | 'settings'>();
+  const library = repos.find((r) => r.isLibrary);
   return (
-    <div className="px-4 pt-4">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-[11.5px] font-medium uppercase tracking-wide text-ink-faint">Repository</span>
-        <div className="flex gap-1">
-          <button className="rounded p-1 text-ink-soft hover:bg-paper-sunk hover:text-ink" title="Add a local repo" aria-label="Add repo" onClick={() => setDialog('add')}><Plus size={15} /></button>
-          <button className="rounded p-1 text-ink-soft hover:bg-paper-sunk hover:text-ink disabled:opacity-40" title="Repo settings: reference repos and notes" aria-label="Repo settings" disabled={!selected} onClick={() => setDialog('settings')}><Settings2 size={15} /></button>
-          {selected && !selected.isLibrary && (
-            <button
-              className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-red-600"
-              title={`Remove ${selected.name} from the console`}
-              aria-label="Remove repo"
-              onClick={async () => (await confirmRemove(selected)) && onChanged(repos.find((r) => r.isLibrary)?.id)}
-            >
-              <Trash2 size={14} />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="relative">
-        <FolderGit2 size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
-        <select className="select w-full pl-8 font-mono" value={selected?.id ?? ''} onChange={(e) => onSelect(e.target.value)} aria-label="Repository">
+    <span className="inline-flex items-center gap-1 align-middle">
+      <span className="relative">
+        <FolderGit2 size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink-soft" />
+        <select className="select w-52 py-1 pl-7 font-mono text-[12.5px]" value={selected?.id ?? ''} onChange={(e) => onSelect(e.target.value)} aria-label="Repository for this run">
           {repos.map((r) => (
             <option key={r.id} value={r.id} disabled={!r.exists}>
               {r.name}{r.exists ? '' : ' (missing)'}
             </option>
           ))}
         </select>
-      </div>
-      {selected && (
-        <div className="mt-1.5 truncate text-[11.5px] text-ink-faint" title={selected.path}>
-          {selected.branch && <span className="font-mono text-ink-soft">{selected.branch}</span>}
-          {selected.dirty && <span className="text-amber-700"> · uncommitted changes</span>}
-          {selected.references.length > 0 && <span> · {selected.references.length} reference{selected.references.length > 1 ? 's' : ''}</span>}
-          <div className="truncate">{selected.path.replace(/^\/Users\/[^/]+/, '~')}</div>
-        </div>
+      </span>
+      <button className="rounded p-1 text-ink-soft hover:bg-paper-sunk hover:text-ink" title="Add a local repo" aria-label="Add repo" onClick={() => setDialog('add')}>
+        <Plus size={15} />
+      </button>
+      <button
+        className="rounded p-1 text-ink-soft hover:bg-paper-sunk hover:text-ink disabled:opacity-40"
+        title="Repo settings: reference repos and notes every agent gets"
+        aria-label="Repo settings"
+        disabled={!selected}
+        onClick={() => setDialog('settings')}
+      >
+        <Settings2 size={15} />
+      </button>
+      {selected && !selected.isLibrary && (
+        <button
+          className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-red-600"
+          title={`Remove ${selected.name} from the console`}
+          aria-label="Remove repo"
+          onClick={async () => (await confirmRemove(selected)) && onChanged(library?.id)}
+        >
+          <Trash2 size={14} />
+        </button>
       )}
-
       {dialog === 'add' && (
         <AddRepoDialog
           onClose={() => setDialog(undefined)}
@@ -65,62 +75,7 @@ export function RepoPicker({ repos, selected, onSelect, onChanged }: Props) {
           onClose={() => setDialog(undefined)}
           onSaved={async (removed) => {
             setDialog(undefined);
-            await onChanged(removed ? repos.find((r) => r.isLibrary)?.id : selected.id);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Confirm, then drop a repo from the console's list (nothing on disk is touched). Returns true if removed. */
-async function confirmRemove(repo: RepoInfo): Promise<boolean> {
-  if (repo.isLibrary) return false;
-  if (!window.confirm(`Remove ${repo.name} from the console?\n\nNothing on disk is deleted: the repo, its branches and worktrees stay where they are.`)) return false;
-  try {
-    await api.removeRepo(repo.id);
-    return true;
-  } catch (e) {
-    window.alert((e as Error).message);
-    return false;
-  }
-}
-
-/** Compact repo dropdown with add / remove, for the run form. Shares selection with the sidebar picker. */
-export function RepoSelect({ repos, selected, onSelect, onChanged }: Props) {
-  const [adding, setAdding] = useState(false);
-  const library = repos.find((r) => r.isLibrary);
-  return (
-    <span className="inline-flex items-center gap-1 align-middle">
-      <span className="relative">
-        <FolderGit2 size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink-soft" />
-        <select className="select w-52 py-1 pl-7 font-mono text-[12.5px]" value={selected?.id ?? ''} onChange={(e) => onSelect(e.target.value)} aria-label="Repository for this run">
-          {repos.map((r) => (
-            <option key={r.id} value={r.id} disabled={!r.exists}>
-              {r.name}{r.exists ? '' : ' (missing)'}
-            </option>
-          ))}
-        </select>
-      </span>
-      <button className="rounded p-1 text-ink-soft hover:bg-paper-sunk hover:text-ink" title="Add a local repo" aria-label="Add repo" onClick={() => setAdding(true)}>
-        <Plus size={15} />
-      </button>
-      {selected && !selected.isLibrary && (
-        <button
-          className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-red-600"
-          title={`Remove ${selected.name} from the console`}
-          aria-label="Remove repo"
-          onClick={async () => (await confirmRemove(selected)) && onChanged(library?.id)}
-        >
-          <Trash2 size={14} />
-        </button>
-      )}
-      {adding && (
-        <AddRepoDialog
-          onClose={() => setAdding(false)}
-          onAdded={async (repo) => {
-            setAdding(false);
-            await onChanged(repo.id);
+            await onChanged(removed ? library?.id : selected.id);
           }}
         />
       )}
@@ -226,6 +181,9 @@ function AddRepoDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (re
 function RepoSettingsDialog({ repo, onClose, onSaved }: { repo: RepoInfo; onClose: () => void; onSaved: (removed?: boolean) => Promise<void> }) {
   const [references, setReferences] = useState(repo.references.join('\n'));
   const [notes, setNotes] = useState(repo.notes);
+  const [skills, setSkills] = useState((repo.skills ?? []).join(', '));
+  const [budget, setBudget] = useState(repo.budgetUsd ? String(repo.budgetUsd) : '');
+  const [model, setModel] = useState(repo.model ?? '');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -233,7 +191,13 @@ function RepoSettingsDialog({ repo, onClose, onSaved }: { repo: RepoInfo; onClos
     setBusy(true);
     setError(undefined);
     try {
-      await api.saveRepo(repo.id, { references: references.split(/[\n,]/).map((r) => r.trim()).filter(Boolean), notes });
+      await api.saveRepo(repo.id, {
+        references: references.split(/[\n,]/).map((r) => r.trim()).filter(Boolean),
+        notes,
+        skills: skills.split(/[\s,]+/).map((k) => k.trim().replace(/^\//, '')).filter(Boolean),
+        budgetUsd: Number(budget) > 0 ? Number(budget) : undefined,
+        model: model || undefined,
+      });
       await onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -260,6 +224,26 @@ function RepoSettingsDialog({ repo, onClose, onSaved }: { repo: RepoInfo; onClos
         <p className="mb-1.5 text-[12px] text-ink-faint">Given to every agent: stack, where things live, the checks to run, conventions, threat model.</p>
         <textarea className="field min-h-[200px] w-full font-mono text-[12.5px] leading-relaxed" placeholder={'TypeScript CDK app. Checks: npm run lint, npm test, npx cdk synth.\nMulti-tenant: every query must filter by tenantId.'} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px_160px]">
+        <div>
+          <label htmlFor="repo-skills" className="mb-1 block text-[13px] font-medium text-ink">Skills for every run</label>
+          <input id="repo-skills" className="field w-full font-mono text-[12.5px]" placeholder="pr-lessons, ponytail" value={skills} onChange={(e) => setSkills(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="repo-budget" className="mb-1 block text-[13px] font-medium text-ink">Budget $</label>
+          <input id="repo-budget" type="number" min={1} step={1} className="field w-full" placeholder="25" value={budget} onChange={(e) => setBudget(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="repo-model" className="mb-1 block text-[13px] font-medium text-ink">Model</label>
+          <select id="repo-model" className="select w-full" value={model} onChange={(e) => setModel(e.target.value)}>
+            <option value="">each step's own</option>
+            <option value="opus">Opus</option>
+            <option value="sonnet">Sonnet</option>
+            <option value="haiku">Haiku</option>
+          </select>
+        </div>
+      </div>
+      <p className="-mt-1 text-[12px] text-ink-faint">Defaults for new runs in this repo. The run form can still change the budget and model.</p>
       {repo.agentOverrides.length > 0 && (
         <p className="text-[12.5px] text-ink-soft">
           This repo overrides: {repo.agentOverrides.map((a) => <span key={a} className="chip mr-1 border-line bg-paper text-ink-soft">{a}</span>)}

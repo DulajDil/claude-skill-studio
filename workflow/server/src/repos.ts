@@ -71,6 +71,9 @@ export async function readSettings(repoPath: string): Promise<RepoSettings> {
     return {
       references: Array.isArray(data.references) ? data.references.map(String).map(normaliseReference).filter((r: string | null): r is string => r !== null) : [],
       notes: typeof data.notes === 'string' ? data.notes : '',
+      skills: Array.isArray(data.skills) ? data.skills.map(String).filter((k: string) => /^[a-z0-9][a-z0-9-]*(:[a-z0-9-]+)?$/.test(k)) : [],
+      budgetUsd: typeof data.budgetUsd === 'number' && data.budgetUsd > 0 ? data.budgetUsd : undefined,
+      model: typeof data.model === 'string' && data.model.trim() ? data.model.trim() : undefined,
     };
   } catch {
     return { references: [], notes: '' };
@@ -142,11 +145,30 @@ export async function saveSettings(id: string, settings: RepoSettings): Promise<
     if (!n) throw fail(400, `"${r}" is not a GitHub repo (use owner/name or a github.com URL)`);
     return n;
   }))];
-  const doc = new YAML.Document({ references, notes: settings.notes.trim() ? `${settings.notes.trim()}\n` : '' });
+  const doc = new YAML.Document({
+    references,
+    notes: settings.notes.trim() ? `${settings.notes.trim()}\n` : '',
+    ...(settings.skills?.length ? { skills: settings.skills } : {}),
+    ...(settings.budgetUsd && settings.budgetUsd > 0 ? { budgetUsd: settings.budgetUsd } : {}),
+    ...(settings.model ? { model: settings.model } : {}),
+  });
   doc.commentBefore = ' Used by the workflow console (workflow/): GitHub repos to study as references, and notes every agent gets about this repo.';
   await fs.mkdir(path.join(repo.path, '.claude'), { recursive: true });
   await fs.writeFile(path.join(repo.path, SETTINGS_FILE), doc.toString({ lineWidth: 0 }));
+  await excludeLocally(repo.path, SETTINGS_FILE);
   return getRepo(id);
+}
+
+/** Hide a console file from git in this clone only (`.git/info/exclude`), unless the repo already tracks it. */
+async function excludeLocally(repoPath: string, file: string): Promise<void> {
+  const tracked = await exec('git', ['ls-files', '--error-unmatch', file], { cwd: repoPath }).then(() => true, () => false);
+  if (tracked) return;
+  const common = (await exec('git', ['rev-parse', '--git-common-dir'], { cwd: repoPath })).stdout.trim();
+  const exclude = path.join(path.resolve(repoPath, common), 'info', 'exclude');
+  const current = await fs.readFile(exclude, 'utf8').catch(() => '');
+  if (current.split('\n').includes(file)) return;
+  await fs.mkdir(path.dirname(exclude), { recursive: true });
+  await fs.appendFile(exclude, `${current && !current.endsWith('\n') ? '\n' : ''}${file}\n`);
 }
 
 /** Git repos under SCAN_ROOTS (depth 4), for the "Find repos" list. Doesn't descend into repos. */

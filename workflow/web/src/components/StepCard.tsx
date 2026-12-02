@@ -1,13 +1,16 @@
 import { ArrowDown, ArrowUp, Bot, UserCheck, Users, X } from 'lucide-react';
-import type { AgentInfo, Step } from '../../../shared/schema';
+import type { AgentInfo, SkillInfo, Step } from '../../../shared/schema';
 import { PERMISSIONS, defaultInputs, modelLabel } from '../../../shared/schema';
 import { ModelSelect } from './ModelSelect';
+import { SkillInput } from './SkillInput';
 
 interface Props {
   step: Step;
   index: number;
   steps: Step[];
   agents: AgentInfo[];
+  /** Skills available in the selected repo, for the Skills field's suggestions. */
+  skills: SkillInfo[];
   commonTools: string[];
   readOnlyWorkflow: boolean;
   planId?: string;
@@ -51,7 +54,7 @@ export function AgentChips({ agent, commonTools, onSetModel }: { agent: AgentInf
   );
 }
 
-export function StepCard({ step, index, steps, agents, commonTools, readOnlyWorkflow, planId, onSetAgentModel, onChange, onMove, onDelete }: Props) {
+export function StepCard({ step, index, steps, agents, skills, commonTools, readOnlyWorkflow, planId, onSetAgentModel, onChange, onMove, onDelete }: Props) {
   const Icon = step.type === 'approve' ? UserCheck : step.type === 'parallel' ? Users : Bot;
   const earlier = steps.slice(0, index);
   const set = (patch: Partial<Step>) => onChange({ ...step, ...patch } as Step);
@@ -93,7 +96,7 @@ export function StepCard({ step, index, steps, agents, commonTools, readOnlyWork
           <input className="field w-full" placeholder="What should you check before approving?" value={step.message ?? ''} onChange={(e) => set({ message: e.target.value })} />
         </div>
       ) : (
-        <AgentFields onSetAgentModel={onSetAgentModel} step={step} steps={steps} planId={planId} earlier={earlier} agents={agents} commonTools={commonTools} readOnlyWorkflow={readOnlyWorkflow} set={set} />
+        <AgentFields onSetAgentModel={onSetAgentModel} step={step} steps={steps} planId={planId} earlier={earlier} agents={agents} skills={skills} commonTools={commonTools} readOnlyWorkflow={readOnlyWorkflow} set={set} />
       )}
     </div>
   );
@@ -106,6 +109,7 @@ function AgentFields({
   planId,
   earlier,
   agents,
+  skills,
   commonTools,
   readOnlyWorkflow,
   set,
@@ -116,6 +120,7 @@ function AgentFields({
   planId?: string;
   earlier: Step[];
   agents: AgentInfo[];
+  skills: SkillInfo[];
   commonTools: string[];
   readOnlyWorkflow: boolean;
   set: (patch: Partial<Step>) => void;
@@ -199,18 +204,7 @@ function AgentFields({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <label className="text-[13px] text-ink-soft" title="Each skill's SKILL.md is given to the agent for this step. Looked up in the repo's .claude/skills, ~/.claude/skills, then the bundled set.">Skills</label>
-        <input
-          className="field min-w-[16rem] flex-1 font-mono"
-          placeholder="e.g. generate-commit-message"
-          value={(step.skills ?? []).join(', ')}
-          onChange={(e) => {
-            const skills = e.target.value.split(',').map((k) => k.trim()).filter(Boolean);
-            set({ skills: skills.length ? skills : undefined });
-          }}
-        />
-        {(step.skills ?? []).map((k) => (
-          <span key={k} className="chip border-violet-200 bg-violet-50 text-violet-700">skill: {k}</span>
-        ))}
+        <SkillInput value={step.skills ?? []} skills={skills} onChange={(next) => set({ skills: next.length ? next : undefined })} />
       </div>
 
       {earlier.length > 0 && (

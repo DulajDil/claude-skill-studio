@@ -64,6 +64,69 @@ body {
   animation: pulse-ring 1.6s ease-in-out infinite;
 }
 
+/* Run workspace: stages slide in one after another, the live panel rises in. */
+@keyframes stage-in {
+  from { opacity: 0; transform: translate(28px, -10px); }
+  to { opacity: 1; transform: none; }
+}
+.stage-in {
+  animation: stage-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in {
+  animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both;
+}
+
+/* Step glyphs: one small loop per kind of work. */
+@keyframes glyph-write {
+  0%, 100% { transform: translate(-3px, 1px) rotate(-10deg); }
+  50% { transform: translate(3px, -1px) rotate(4deg); }
+}
+.glyph-write { animation: glyph-write 0.9s ease-in-out infinite; }
+@keyframes glyph-ink {
+  0% { transform: scaleX(0); }
+  70%, 100% { transform: scaleX(1); }
+}
+.glyph-ink { animation: glyph-ink 1.8s ease-out infinite; }
+@keyframes glyph-scan {
+  0% { transform: translate(-3px, -2px); }
+  25% { transform: translate(3px, -2px); }
+  50% { transform: translate(3px, 2px); }
+  75% { transform: translate(-3px, 2px); }
+  100% { transform: translate(-3px, -2px); }
+}
+.glyph-scan { animation: glyph-scan 2.2s ease-in-out infinite; }
+@keyframes glyph-think {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(217, 160, 40, 0)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 6px rgba(217, 160, 40, 0.75)); transform: scale(1.06); }
+}
+.glyph-think { animation: glyph-think 1.8s ease-in-out infinite; }
+@keyframes glyph-check {
+  0%, 60%, 100% { transform: scale(1); }
+  30% { transform: scale(1.18); }
+}
+.glyph-check { animation: glyph-check 1.2s ease-in-out infinite; }
+@keyframes glyph-wait {
+  0%, 100% { opacity: 1; transform: rotate(0); }
+  50% { opacity: 0.6; transform: rotate(-8deg); }
+}
+.glyph-wait { animation: glyph-wait 2s ease-in-out infinite; }
+@keyframes glyph-run {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.glyph-run { animation: glyph-run 1s steps(2, jump-none) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-ring, .stage-in, .rise-in, .glyph-write, .glyph-ink, .glyph-scan, .glyph-think, .glyph-check, .glyph-wait, .glyph-run {
+    animation: none;
+  }
+}
+
 /* Rendered markdown (step output previews, e.g. the PR description). */
 .md-preview {
   @apply text-[13.5px] leading-relaxed text-ink;
@@ -76,10 +139,35 @@ body {
 .md-preview ol { @apply my-2 list-decimal pl-5; }
 .md-preview li { @apply my-0.5; }
 .md-preview code { @apply rounded bg-paper-sunk px-1 py-0.5 font-mono text-[12px]; }
-.md-preview pre { @apply my-2 overflow-x-auto rounded-md border border-line bg-paper-sunk p-3; }
+.md-preview pre { @apply my-2 whitespace-pre-wrap rounded-md border border-line bg-paper-sunk p-3; }
 .md-preview pre code { @apply bg-transparent p-0; }
 .md-preview a { @apply text-accent underline; }
 .md-preview table { @apply my-2 w-full border-collapse text-[12.5px]; }
+/* Long paths, ids and code wrap at the panel edge instead of widening the page. */
+.md-preview, .md-preview code, .md-preview td, .md-preview th { overflow-wrap: anywhere; }
 .md-preview th, .md-preview td { @apply border border-line px-2 py-1 text-left; }
 .md-preview blockquote { @apply my-2 border-l-2 border-line-strong pl-3 text-ink-soft; }
 .md-preview input[type='checkbox'] { @apply mr-1.5 align-middle; }
+
+/* A running workflow's dot in the sidebar. */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot { animation: none; }
+}
+
+/* Sidebar sections: each scrolls on its own, with a thin scrollbar that stays visible (macOS hides overlay bars). */
+.scroll-area {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #c9c2b5 transparent;
+}
+.scroll-area::-webkit-scrollbar { width: 8px; }
+.scroll-area::-webkit-scrollbar-track { background: transparent; }
+.scroll-area::-webkit-scrollbar-thumb { background: #d3ccbf; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.scroll-area::-webkit-scrollbar-thumb:hover { background-color: #b5ad9f; }

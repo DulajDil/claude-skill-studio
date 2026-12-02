@@ -2,6 +2,25 @@ import YAML from 'yaml';
 import type { AgentInfo, LogEntry, RepoInfo, RunState, SkillInfo, Step, Workflow } from '../../shared/schema';
 import { WorkflowSchema, formatZodError } from '../../shared/schema';
 
+export interface ChatTurn {
+  role: 'human' | 'assistant';
+  text: string;
+  t: string;
+}
+
+export interface Attachment {
+  name: string;
+  /** Absolute path on this machine, given to the run's agents. */
+  path: string;
+  size: number;
+}
+
+export interface RunDiff {
+  base: string;
+  patch: string;
+  truncated: boolean;
+}
+
 export interface WorkflowFile {
   name: string;
   yaml: string;
@@ -29,25 +48,37 @@ export const api = {
   skills: (repo?: string) => call<SkillInfo[]>(`/api/skills${repo ? `?repo=${encodeURIComponent(repo)}` : ''}`),
   discoverRepos: () => call<string[]>('/api/repos/discover'),
   addRepo: (path: string) => call<RepoInfo>('/api/repos', { method: 'POST', json: { path } }),
-  saveRepo: (id: string, settings: { references: string[]; notes: string }) => call<RepoInfo>(`/api/repos/${id}`, { method: 'PUT', json: settings }),
+  saveRepo: (id: string, settings: { references: string[]; notes: string; skills?: string[]; budgetUsd?: number; model?: string }) => call<RepoInfo>(`/api/repos/${id}`, { method: 'PUT', json: settings }),
   removeRepo: (id: string) => call<void>(`/api/repos/${id}`, { method: 'DELETE' }),
   workflows: () => call<WorkflowFile[]>('/api/workflows'),
   createWorkflow: (name: string) => call<WorkflowFile>('/api/workflows', { method: 'POST', json: { name } }),
   saveWorkflow: (name: string, yaml: string) => call<WorkflowFile>(`/api/workflows/${name}`, { method: 'PUT', json: { yaml } }),
   deleteWorkflow: (name: string) => call<void>(`/api/workflows/${name}`, { method: 'DELETE' }),
   runs: (workflow: string, repo: string) => call<RunState[]>(`/api/runs?workflow=${encodeURIComponent(workflow)}&repo=${encodeURIComponent(repo)}`),
-  startRun: (body: { workflow: string; repo: string; task: string; dryRun: boolean; references: string[]; model?: string }) => call<RunState>('/api/runs', { method: 'POST', json: body }),
-  approve: (id: string) => call<RunState>(`/api/runs/${id}/approve`, { method: 'POST', json: {} }),
+  startRun: (body: { workflow: string; repo: string; task: string; dryRun: boolean; references: string[]; model?: string; attachments?: string[]; budgetUsd?: number; startAt?: string }) => call<RunState>('/api/runs', { method: 'POST', json: body }),
+  approve: (id: string, notes = '') => call<RunState>(`/api/runs/${id}/approve`, { method: 'POST', json: { notes } }),
   reject: (id: string, feedback: string) => call<RunState>(`/api/runs/${id}/reject`, { method: 'POST', json: { feedback } }),
   stop: (id: string) => call<RunState>(`/api/runs/${id}/stop`, { method: 'POST', json: {} }),
-  rerunFrom: (id: string, stepId: string) => call<RunState>(`/api/runs/${id}/rerun`, { method: 'POST', json: { stepId } }),
+  rerunFrom: (id: string, stepId: string, notes = '') => call<RunState>(`/api/runs/${id}/rerun`, { method: 'POST', json: { stepId, notes } }),
   publishLater: (id: string) => call<RunState>(`/api/runs/${id}/publish`, { method: 'POST', json: {} }),
   resume: (id: string) => call<RunState>(`/api/runs/${id}/resume`, { method: 'POST', json: {} }),
   permission: (id: string, requestId: string, allow: boolean) => call<RunState>(`/api/runs/${id}/permission`, { method: 'POST', json: { requestId, allow } }),
   fileUrl: (id: string, file: string) => `/api/runs/${id}/files/${encodeURIComponent(file)}`,
+  allRuns: () => call<RunState[]>('/api/runs'),
+  jiraTicket: (key: string) => call<{ key: string; summary: string; workflow: string; task: string }>('/api/jira/ticket', { method: 'POST', json: { key } }),
+  jiraMine: () => call<{ key: string; summary: string; status: string; type: string }[]>('/api/jira/mine'),
+  nextRun: (id: string) => call<{ task: string }>(`/api/runs/${id}/next-run`, { method: 'POST', json: {} }),
+  upload: (file: File) => call<Attachment>(`/api/uploads?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }),
+  diff: (id: string) => call<RunDiff>(`/api/runs/${id}/diff`),
+  summary: (id: string, step: string) => call<{ text: string }>(`/api/runs/${id}/summary`, { method: 'POST', json: { step } }),
+  chat: (id: string, gate: string) => call<ChatTurn[]>(`/api/runs/${id}/chat?gate=${encodeURIComponent(gate)}`),
+  ask: (id: string, gate: string, step: string, message: string) => call<ChatTurn[]>(`/api/runs/${id}/chat`, { method: 'POST', json: { gate, step, message } }),
 };
 
 export type { AgentInfo, LogEntry, RepoInfo, RunState, SkillInfo, Step, Workflow };
+
+/** A saved output's file name, e.g. "review-changes-20261202012-report.md": workflow, run time, then the step's file. */
+export const downloadName = (run: RunState, file: string) => `${run.workflow}-${run.id.slice(0, 11)}-${file}`;
 
 // ---------------------------------------------------------------- YAML <-> workflow
 
