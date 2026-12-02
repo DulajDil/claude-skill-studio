@@ -19,9 +19,14 @@ steps:
     type: agent
     agent: implementer
     instructions: Behaviour must not change. Commit after each plan step with the checks passing.
+    skills:
+      - ponytail
+      - airbnb-javascript-style
   - id: simplify
     type: agent
     agent: simplifier
+    skills:
+      - ponytail
   - id: review
     type: parallel
     agent: reviewer
@@ -30,6 +35,8 @@ steps:
     instructions: Any behaviour change (outputs, errors, status codes, public types) is blocking.
     loopTo: implement
     maxLoops: 3
+    skills:
+      - airbnb-javascript-style
   - id: verify
     type: agent
     agent: verifier

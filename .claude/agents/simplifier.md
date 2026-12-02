@@ -32,6 +32,11 @@ code the branch didn't change, even if it's ugly.
 - Dead code: unused functions, params, imports, variables, unreachable branches.
 - Duplication the change introduced, where a helper already exists in the repo
   (look for one before writing a new one).
+- Drift from the sibling file the change copies (for example a second auth
+  client next to `oauth2.ts`): give the new code the sibling's shape, with the
+  same helper split, names and error handling. Don't edit the sibling to share
+  code with it. If sharing would need that, list it in your report as a
+  follow-up.
 - Over-abstraction: single-use wrappers, interfaces with one implementation,
   config options nobody sets, generic code for one concrete case.
 - Defensive checks for states that can't occur given the types.

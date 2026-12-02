@@ -29,8 +29,8 @@ You are the orchestrator. Do not do the steps' work yourself: run each agent ste
 1. **research** — subagent `reference-researcher` (permissions: read-only). Only when there are reference repos; otherwise skip it. Instructions: Focus on how the references handle the failing behaviour (e.g. how an upstream library fixed the same bug).
 2. **diagnose** — subagent `bug-diagnoser` (permissions: read-only). Give it the output of: `research`.
 3. **approve** — APPROVAL GATE. STOP and ask me: "Is the root cause right, and is the fix minimal?"
-4. **fix** — subagent `implementer`. Give it the output of: `diagnose`.
-5. **review** — run 2 `reviewer` subagents in parallel with focuses: `correctness`, `tests`. Give it the output of: `diagnose`. On blocking findings, loop back to `fix` (max 3 times). Instructions: Confirm the regression test (or reproduction check) fails without the fix and passes with it.
+4. **fix** — subagent `implementer`. It must use the `/ponytail`, `/airbnb-javascript-style` skills for this step. Give it the output of: `diagnose`.
+5. **review** — run 2 `reviewer` subagents in parallel with focuses: `correctness`, `tests`. It must use the `/airbnb-javascript-style` skill for this step. Give it the output of: `diagnose`. On blocking findings, loop back to `fix` (max 3 times). Instructions: Confirm the regression test (or reproduction check) fails without the fix and passes with it.
 6. **security** — subagent `security-reviewer`. Give it the output of: `diagnose`. On blocking findings, loop back to `fix` (max 2 times).
 7. **verify** — subagent `verifier`. Give it the output of: `diagnose`. On blocking findings, loop back to `fix` (max 2 times).
 8. **pr** — subagent `pr-writer`. Give it the output of: `diagnose`, `verify`.

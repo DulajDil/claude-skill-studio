@@ -18,6 +18,9 @@ steps:
   - id: fix
     type: agent
     agent: implementer
+    skills:
+      - ponytail
+      - airbnb-javascript-style
   - id: review
     type: parallel
     agent: reviewer
@@ -26,6 +29,8 @@ steps:
     instructions: Confirm the regression test (or reproduction check) fails without the fix and passes with it.
     loopTo: fix
     maxLoops: 3
+    skills:
+      - airbnb-javascript-style
   - id: security
     type: agent
     agent: security-reviewer

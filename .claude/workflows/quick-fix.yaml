@@ -5,6 +5,9 @@ steps:
     type: agent
     agent: implementer
     instructions: This is a quick fix with no separate plan; the Task is the plan. Keep the change minimal and commit it on the run branch. If it turns out not to be small, stop and say so.
+    skills:
+      - ponytail
+      - airbnb-javascript-style
   - id: review
     type: agent
     agent: reviewer

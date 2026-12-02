@@ -1,0 +1,49 @@
+name: address-review
+description: Work through the review comments on a pull request. It reads every open thread and proposes a change for each; once you approve, it makes them on the PR's branch, checks them, pushes and resolves the threads it fixed (no "Done" replies).
+inPlace: true
+steps:
+  - id: collect
+    type: agent
+    agent: review-responder
+    permissions: read-only
+    instructions: Read every open review thread on the pull request in the task and propose the change for each.
+  - id: approve-plan
+    type: approve
+    message: Check the proposed change for each comment. Approve to make them; add or overrule items in Notes. Reject to have it rethink.
+  - id: fix
+    type: agent
+    agent: implementer
+    inputs:
+      - collect
+    skills:
+      - ponytail
+      - airbnb-javascript-style
+    instructions: First check out the pull request's branch with `gh pr checkout <number>`. If the checkout has uncommitted changes that aren't part of this PR, stop and say so. Make exactly the approved changes (plus anything in the human's notes), with a test wherever a comment asks for different behaviour. Commit each fix with a Conventional Commits message that uses the PR's scope. Don't push. Finish with each thread id and the commit that addresses it.
+  - id: review
+    type: agent
+    agent: reviewer
+    inputs:
+      - collect
+      - fix
+    loopTo: fix
+    maxLoops: 2
+    skills:
+      - airbnb-javascript-style
+    instructions: Check every thread marked Change is really addressed by the new commits, and that nothing else broke. Judge it the way that reviewer would.
+  - id: verify
+    type: agent
+    agent: verifier
+    loopTo: fix
+    maxLoops: 2
+    instructions: Run the repo's real checks on the PR branch as it is now.
+  - id: approve-publish
+    type: approve
+    message: The fixes are committed on the PR's branch. Approve to push them and resolve the threads they address. To keep them local, click Stop.
+  - id: publish
+    type: agent
+    agent: implementer
+    publish: true
+    inputs:
+      - collect
+      - fix
+    instructions: Push the PR's branch (git push origin <branch>). Then resolve, never reply to, each review thread the fixes addressed, with `gh api graphql -f query='mutation { resolveReviewThread(input:{threadId:"<id>"}) { thread { id isResolved } } }'`, one per thread id from collect. Leave threads you didn't address open. Finish with the PR URL on its own line and the list of threads resolved and left open.

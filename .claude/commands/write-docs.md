@@ -27,7 +27,7 @@ You are the orchestrator. Do not do the steps' work yourself: run each agent ste
 
 1. **outline** — subagent `feature-designer` (permissions: read-only). Instructions: This is a documentation task, not a code change. Produce a doc outline instead of a design: audience, which files to create or update, section headings with one line each on what goes there, and the code each section must be checked against.
 2. **approve** — APPROVAL GATE. STOP and ask me: "Approve the outline."
-3. **write** — subagent `implementer`. Give it the output of: `outline`. Instructions: Write the documentation from the approved outline. Change docs only (Markdown, comments if asked) — no code changes. Every command and path you mention must exist. Commit with a docs(...) message.
+3. **write** — subagent `implementer`. It must use the `/ponytail`, `/airbnb-javascript-style` skills for this step. Give it the output of: `outline`. Instructions: Write the documentation from the approved outline. Change docs only (Markdown, comments if asked) — no code changes. Every command and path you mention must exist. Commit with a docs(...) message.
 4. **review** — subagent `reviewer`. Give it the output of: `outline`. On blocking findings, loop back to `write` (max 3 times). Instructions: Review the documentation diff for accuracy. Verify every command, path, option and behaviour claim against the code; a wrong claim is blocking. Also flag gaps against the outline.
 5. **pr** — subagent `pr-writer`. Give it the output of: `outline`.
 6. **approve-publish** — APPROVAL GATE. STOP and ask me: "Approving pushes the branch and opens the PR."

@@ -1,0 +1,47 @@
+name: review-changes
+description: Review code you wrote by hand — uncommitted changes plus the commits on your branch — for bugs, tests, readability and security, run the checks, and get one prioritised report. Read-only, so nothing in your checkout is changed.
+readOnly: true
+steps:
+  - id: scope
+    type: agent
+    agent: reviewer
+    instructions: |
+      Don't review yet: collect the change set the other steps will review.
+      1. The task may name files, a commit range or a base branch; use them. Otherwise the change set is:
+         uncommitted work (`git status --short`, `git diff`, `git diff --staged`), plus the commits on this branch
+         that aren't on its base (`git log --oneline <base>..HEAD`, `git diff <base>...HEAD`). The base is the branch
+         the task names, else origin's default branch (`git symbolic-ref refs/remotes/origin/HEAD`).
+      2. Read every untracked file in the change set in full.
+      Output: one paragraph on what the change does, the list of changed files with their status, and the full diff
+      (untracked files as added). No verdict needed. If there are no changes, say so plainly.
+  - id: review
+    type: parallel
+    agent: reviewer
+    count: 3
+    focuses: [correctness, tests, readability]
+    inputs: [scope]
+    instructions: Review only the change set from the scope step (read surrounding code as needed). The author wrote it by hand; follow the repo's own conventions and CLAUDE.md. Give file:line, why it matters and a concrete fix for every finding. Don't edit anything.
+    skills:
+      - airbnb-javascript-style
+  - id: security
+    type: agent
+    agent: security-reviewer
+    inputs: [scope]
+    instructions: Review only the change set from the scope step. Give file:line, the risk and a concrete fix for every finding. Don't edit anything.
+  - id: verify
+    type: agent
+    agent: verifier
+    inputs: [scope]
+    instructions: Run the repo's real checks (lint, typecheck, tests, build — whichever exist) on the checkout as it is, uncommitted changes included. Report pass/fail with the failing output. Don't fix anything.
+  - id: report
+    type: agent
+    agent: reviewer
+    inputs: [scope, review, security, verify]
+    instructions: |
+      Merge everything above into one report for the author. Drop duplicates and anything outside the change set.
+      ## Verdict — one line: ready to commit / fix first, and why.
+      ## Must fix — bugs, failing checks, security problems.
+      ## Should fix — tests and readability that a reviewer would raise.
+      ## Nice to have — at most 5.
+      ## Checks — each check run and its result.
+      Each finding: `file:line` — the problem — the fix. Plain language, most important first.

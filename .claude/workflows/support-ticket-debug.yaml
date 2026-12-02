@@ -1,0 +1,92 @@
+name: support-ticket-debug
+description: Debug a client's support request from its NanoConnect logs. It starts from their ticket (Jira or Service Desk), their email, or your explanation, finds the tenant, reads the full run logs (S3 included), checks your code changes and says whether it's working. If not, it proposes fixes; approve them and it makes and tests them in your checkout, then you keep them local or open a PR. It drafts the reply to the client.
+inPlace: true
+steps:
+  - id: intake
+    type: agent
+    agent: support-intake
+    permissions: read-only
+    instructions: Capture the client's request from the ticket, email or explanation in the task (and any attached files). If there's none, ask for it.
+  - id: confirm-request
+    type: approve
+    message: "Is this the client's request? If intake couldn't find it, paste the client's email or a ticket key in Notes, or explain the problem in your own words, then click Reject with feedback: intake reads it and writes the request up. Approve when it's right."
+  - id: locate
+    type: agent
+    agent: log-investigator
+    permissions: read-only
+    inputs:
+      - intake
+    instructions: "Locate the tenant (or v1 client) the client's request is about: use the names, systems and ids in the request. Don't investigate yet. End with \"## Resolved\" or \"## Pick one\"."
+  - id: confirm
+    type: approve
+    message: Is this the right tenant? If locate listed candidates, write the number or tenant id (and environment) in Notes, then Approve. Use Ask to question them, or Reject with hints to search again.
+  - id: investigate
+    type: agent
+    agent: log-investigator
+    permissions: read-only
+    inputs:
+      - intake
+      - locate
+    instructions: Investigate the confirmed tenant against the code in this checkout, uncommitted changes included, to answer the client's request and its open questions. Read the full S3 run logs, not just the summaries. Say whether it's working and propose fixes. Write the reply to the customer as an answer to their email or ticket, to the contact who raised it.
+  - id: approve-fixes
+    type: approve
+    message: "Read the verdict and proposed fixes. Approve to have them made in your checkout and tested; add or change fixes in Notes. Reject with what to dig into next to investigate again. If it says \"No fix needed\", click Stop: you're done."
+  - id: fix
+    type: agent
+    agent: implementer
+    skills:
+      - ponytail
+      - airbnb-javascript-style
+    inputs:
+      - investigate
+    instructions: "Make exactly the approved \"Proposed fixes\" in this checkout, plus anything the human added in their notes, and add or update a test for each fix. Change nothing else. Don't commit: the human decides afterwards whether to keep the changes local or open a PR. Finish with what you changed (file by file, in plain words) and which tests cover it. Use the ponytail - full when using the skill"
+  - id: review
+    type: agent
+    agent: reviewer
+    skills:
+      - airbnb-javascript-style
+    inputs:
+      - investigate
+      - fix
+    loopTo: fix
+    maxLoops: 2
+    instructions: "Review the fix against the proposed fixes: does it fix the logged errors without breaking anything else? The checkout may also hold the human's own earlier uncommitted changes; review those too, but say which findings belong to the fix."
+  - id: verify
+    type: agent
+    agent: verifier
+    loopTo: fix
+    maxLoops: 2
+    instructions: Run the repo's real checks (lint, typecheck, tests, build) on the checkout as it is, uncommitted changes included.
+  - id: pr
+    type: agent
+    agent: pr-writer
+    skills:
+      - generate-commit-message
+    inputs:
+      - intake
+      - investigate
+      - fix
+      - verify
+    instructions: |-
+      Write the PR for people who don't know the code, not just engineers.
+      - Use the repo's PR template if it has one (.github/pull_request_template.md or similar): keep its headings and order, fill every section, write "None" where one doesn't apply, remove its HTML comments, and tick a checkbox only when it's actually true.
+      - Without a template, use: What changed / Why / How to check it.
+      - Plain language, one to three short sentences per section. Say what changed and why it matters, not how the code works.
+      - Leave out file, function and library names unless the reader truly needs them. No list of every file touched.
+      - In testing, say exactly what ran and what didn't. Never claim a check that wasn't run.
+      - Put anything that must happen before or after merging (merge order, publishing, follow-up PRs) in plain words.
+      - No AI attribution anywhere: no "Generated with Claude Code", no Co-Authored-By, no mention of Claude or AI.
+      - The title stays in the repo's commit format (Conventional Commits).
+      - Open with what was going wrong, as the logs showed it, and what the fix changes for the customer.
+  - id: approve-publish
+    type: approve
+    message: The fixes are in your checkout now, not committed. To keep them local, click Stop. Approve to commit them on a feature branch, push it and open the PR below.
+  - id: publish
+    type: agent
+    agent: implementer
+    skills:
+      - commit-and-push
+    inputs:
+      - pr
+    publish: true
+    instructions: Commit every change in the checkout on the current feature branch (never main or master) with a Conventional Commits message that matches the pr step's TITLE, push it, and open the PR with the pr step's TITLE and body exactly as approved. Follow the commit-and-push skill's rules (the repo's template, no AI attribution). Finish with the PR URL on its own line.

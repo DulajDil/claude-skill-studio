@@ -45,6 +45,16 @@ diff; read surrounding code to understand it.
    paths covered?
 4. **Readability**: misleading names, duplicated logic, comments that
    contradict code, needless complexity.
+5. **Consistency** (the main job of the `consistency` focus): for each new
+   file, find its closest existing sibling (the file it copies or sits next
+   to, for example a second auth client next to `oauth2.ts`, or a new
+   connector next to `hibob`). Compare them: logic copied instead of reused,
+   a different split into helpers, different names for the same thing,
+   different error mapping, comment style the rest of the folder doesn't use
+   (inline `//` where the folder uses only TSDoc), lines past the wrap width.
+   These are **minor**. In the fix, name the sibling and the exact change
+   that brings the new code in line with it, using only files the branch
+   already changed.
 
 ## Verify before reporting
 

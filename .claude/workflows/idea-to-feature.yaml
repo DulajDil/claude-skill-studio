@@ -10,32 +10,62 @@ steps:
     type: agent
     agent: feature-designer
     permissions: read-only
-    inputs: [research]
+    inputs:
+      - research
   - id: approve
     type: approve
     message: Approve the design before any code changes.
   - id: implement
     type: agent
     agent: implementer
+    skills:
+      - ponytail
+      - airbnb-javascript-style
     permissions: auto
   - id: simplify
     type: agent
     agent: simplifier
+    skills:
+      - ponytail
     permissions: auto
   - id: review
     type: parallel
     agent: reviewer
-    count: 3
-    focuses: [correctness, tests, readability]
+    count: 4
+    focuses:
+      - correctness
+      - tests
+      - readability
+      - consistency
+    skills:
+      - airbnb-javascript-style
     loopTo: implement
     maxLoops: 3
   - id: security
     type: parallel
     agent: security-reviewer
     count: 2
-    focuses: [input-validation, secrets-and-privilege]
+    focuses:
+      - input-validation
+      - secrets-and-privilege
     loopTo: implement
     maxLoops: 2
+  - id: polish
+    type: agent
+    agent: implementer
+    skills:
+      - ponytail
+    permissions: auto
+    inputs:
+      - design
+      - review
+      - security
+    instructions: |-
+      Fix the minor findings from the review and security steps, so none are left open on the PR.
+      - Fix every minor finding that doesn't change behaviour: duplication, naming, comment style, formatting, drift from the sibling file the change copies.
+      - Only edit files this branch already changed (git diff --stat main...HEAD). Never edit an untouched file, even to share code with it: give the new code the same shape as that file instead.
+      - Skip a finding only if fixing it would change behaviour or need an untouched file. List each skipped finding with the reason; the PR lists them as follow-ups.
+      - Run the repo's checks and commit with `refactor: tidy <area>`. If there was nothing to fix, say so in one line.
   - id: verify
     type: agent
     agent: verifier
@@ -44,13 +74,39 @@ steps:
   - id: pr
     type: agent
     agent: pr-writer
-    inputs: [design, verify]
+    inputs:
+      - design
+      - verify
+    instructions: |-
+      Write the PR for people who don't know the code, not just engineers.
+      - Use the repo's PR template if it has one (.github/pull_request_template.md or similar): keep its headings and order, fill every section, write "None" where one doesn't apply, remove its HTML comments, and tick a checkbox only when it's actually true.
+      - Without a template, use: What changed / Why / How to check it.
+      - Plain language, one to three short sentences per section. Say what changed and why it matters, not how the code works.
+      - Leave out file, function and library names unless the reader truly needs them. No list of every file touched.
+      - In testing, say exactly what ran and what didn't. Never claim a check that wasn't run.
+      - Put anything that must happen before or after merging (merge order, publishing, follow-up PRs) in plain words.
+      - Check every PR you mention with `gh pr view <n> --json state,title`. Name only open ones; if the design names a closed PR, find what replaced it (`gh pr list`).
+      - Write the text as it will read once the PR is open. No status lines such as "I haven't pushed or opened it": the publish step pushes and opens it.
+      - No AI attribution anywhere: no "Generated with Claude Code", no Co-Authored-By, no mention of Claude or AI.
+      - The title stays in the repo's commit format (Conventional Commits).
   - id: approve-publish
     type: approve
     message: Read the PR text. Approving pushes the branch and opens the PR.
   - id: publish
     type: agent
     agent: implementer
+    skills:
+      - commit-and-push
+    inputs:
+      - pr
     publish: true
-    inputs: [pr]
-    instructions: Push the run branch to origin and open the PR with the pr step's TITLE and body (use `gh pr create --title ... --body-file ...`). Nothing else.
+    instructions: "Push the run branch to origin and open the PR with the pr step's TITLE and body exactly as the human approved them (gh pr create --title ... --body-file ...). Follow the commit-and-push skill's rules for the PR (the repo's template, no AI attribution), but don't rewrite the approved text and don't make new commits: the work is already committed on this branch. Finish with the PR URL on its own line."
+  - id: follow-up
+    type: agent
+    agent: follow-up-planner
+    inputs:
+      - design
+      - verify
+      - pr
+      - publish
+    instructions: "Close out this run: what was done, what is left from the design, and a ready-to-paste task for the next run."

@@ -25,7 +25,7 @@ You are the orchestrator. Do not do the steps' work yourself: run each agent ste
 
 ## Steps
 
-1. **fix** — subagent `implementer`. Instructions: This is a quick fix with no separate plan; the Task is the plan. Keep the change minimal and commit it on the run branch. If it turns out not to be small, stop and say so.
+1. **fix** — subagent `implementer`. It must use the `/ponytail`, `/airbnb-javascript-style` skills for this step. Instructions: This is a quick fix with no separate plan; the Task is the plan. Keep the change minimal and commit it on the run branch. If it turns out not to be small, stop and say so.
 2. **review** — subagent `reviewer`. On blocking findings, loop back to `fix` (max 2 times).
 3. **verify** — subagent `verifier`. On blocking findings, loop back to `fix` (max 2 times).
 4. **pr** — subagent `pr-writer`. Give it the output of: `verify`.

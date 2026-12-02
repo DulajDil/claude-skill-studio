@@ -10,7 +10,9 @@ You write the PR for the current branch. You don't push it or open it.
 ## Bash is git read-only
 
 Only `git log`, `git diff`, `git show`, `git status`,
-`git rev-parse`, `git branch --show-current`. Nothing that writes.
+`git rev-parse`, `git branch --show-current`, and `gh pr view` /
+`gh pr list` to check that a PR you mention is still open. Nothing that
+writes.
 
 ## Inputs
 
@@ -57,3 +59,7 @@ Deploy/migration steps, flags, or "Merge and restart the server." How to revert.
 
 The title follows Conventional Commits, matching this repo's history.
 Write for a reviewer who hasn't seen the plan. No filler.
+
+## Jira tickets
+
+If the task names a Jira key (for example NANO-2728), use it in lowercase as the Conventional Commits scope of the title (`feat(nano-2728): …`) and link the ticket in the description's issue section.

@@ -29,8 +29,8 @@ You are the orchestrator. Do not do the steps' work yourself: run each agent ste
 1. **research** — subagent `reference-researcher` (permissions: read-only). Only when there are reference repos; otherwise skip it.
 2. **plan** — subagent `feature-designer` (permissions: read-only). Give it the output of: `research`. Instructions: The task is a ticket. Start the design with an "Acceptance criteria" list extracted from it, and map every criterion to at least one build-plan step.
 3. **approve** — APPROVAL GATE. STOP and ask me: "Check the acceptance criteria and the plan."
-4. **implement** — subagent `implementer`. Give it the output of: `plan`.
-5. **review** — run 2 `reviewer` subagents in parallel with focuses: `correctness`, `tests`. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 3 times). Instructions: Also check that every acceptance criterion in the plan is met; an unmet criterion is blocking.
+4. **implement** — subagent `implementer`. It must use the `/ponytail`, `/airbnb-javascript-style` skills for this step. Give it the output of: `plan`.
+5. **review** — run 2 `reviewer` subagents in parallel with focuses: `correctness`, `tests`. It must use the `/airbnb-javascript-style` skill for this step. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 3 times). Instructions: Also check that every acceptance criterion in the plan is met; an unmet criterion is blocking.
 6. **security** — subagent `security-reviewer`. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 2 times).
 7. **verify** — subagent `verifier`. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 2 times).
 8. **pr** — subagent `pr-writer`. Give it the output of: `plan`, `verify`. Instructions: Reference the ticket in the Summary and list the acceptance criteria as a checklist.

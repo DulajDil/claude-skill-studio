@@ -29,9 +29,9 @@ You are the orchestrator. Do not do the steps' work yourself: run each agent ste
 1. **research** — subagent `reference-researcher` (permissions: read-only). Only when there are reference repos; otherwise skip it.
 2. **plan** — subagent `feature-designer` (permissions: read-only). Give it the output of: `research`. Instructions: This is a refactor. Behaviour must not change. Each build-plan step must leave the checks green on its own; say how behaviour preservation is checked at each step.
 3. **approve** — APPROVAL GATE. STOP and ask me: "Approve the refactor plan."
-4. **implement** — subagent `implementer`. Give it the output of: `plan`. Instructions: Behaviour must not change. Commit after each plan step with the checks passing.
-5. **simplify** — subagent `simplifier`. Give it the output of: `plan`.
-6. **review** — run 2 `reviewer` subagents in parallel with focuses: `behaviour-preservation`, `readability`. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 3 times). Instructions: Any behaviour change (outputs, errors, status codes, public types) is blocking.
+4. **implement** — subagent `implementer`. It must use the `/ponytail`, `/airbnb-javascript-style` skills for this step. Give it the output of: `plan`. Instructions: Behaviour must not change. Commit after each plan step with the checks passing.
+5. **simplify** — subagent `simplifier`. It must use the `/ponytail` skill for this step. Give it the output of: `plan`.
+6. **review** — run 2 `reviewer` subagents in parallel with focuses: `behaviour-preservation`, `readability`. It must use the `/airbnb-javascript-style` skill for this step. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 3 times). Instructions: Any behaviour change (outputs, errors, status codes, public types) is blocking.
 7. **verify** — subagent `verifier`. Give it the output of: `plan`. On blocking findings, loop back to `implement` (max 2 times).
 8. **pr** — subagent `pr-writer`. Give it the output of: `plan`, `verify`.
 9. **approve-publish** — APPROVAL GATE. STOP and ask me: "Approving pushes the branch and opens the PR."

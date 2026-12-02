@@ -15,6 +15,9 @@ steps:
     type: agent
     agent: implementer
     instructions: Write the documentation from the approved outline. Change docs only (Markdown, comments if asked) — no code changes. Every command and path you mention must exist. Commit with a docs(...) message.
+    skills:
+      - ponytail
+      - airbnb-javascript-style
   - id: review
     type: agent
     agent: reviewer
