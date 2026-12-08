@@ -37,7 +37,7 @@ export function Header({ onNewSkill }: HeaderProps) {
           <Link to="/" className="flex items-center gap-2 shrink-0 group">
             <Logo />
             <span className="font-semibold hidden sm:block tracking-tight" style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}>
-              Claude Skills
+              Skill Studio
             </span>
           </Link>
 

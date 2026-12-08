@@ -1,5 +1,5 @@
 {
-  "name": "claude-skills-manager",
+  "name": "claude-skill-studio",
   "version": "1.0.0",
   "description": "Web UI to manage Claude AI Skills",
   "scripts": {

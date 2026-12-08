@@ -11,7 +11,7 @@ npm run dev
 
 Opens on <http://localhost:5280>; the API binds to `127.0.0.1:3020`.
 
-From the repo root, `npm run console` does the same thing, and `npm run dev` starts this alongside the skills manager.
+From the repo root, `npm run console` does the same thing, and `npm run dev` starts this alongside Skill Studio.
 
 > It starts agents that edit code, which is why the API is bound to loopback only. Don't expose it.
 

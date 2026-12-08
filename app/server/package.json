@@ -1,7 +1,7 @@
 {
   "name": "claude-skills-server",
   "version": "1.0.0",
-  "description": "Claude Skills Manager API",
+  "description": "Skill Studio API",
   "main": "dist/index.js",
   "scripts": {
     "dev": "NODE_ENV=development tsx watch --exclude \"../client/**\" src/index.ts",

@@ -141,7 +141,7 @@ async function start() {
   }
 
   server.listen(PORT, () => {
-    console.log(`Skills manager running on http://localhost:${PORT}`);
+    console.log(`Skill Studio running on http://localhost:${PORT}`);
     console.log(`Skills dir: ${process.env.SKILLS_DIR || path.join(process.env.HOME || '~', '.claude-shared/skills')}`);
   });
 }
