@@ -4,6 +4,8 @@ A small local web app for managing [Claude Code](https://claude.com/claude-code)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Node](https://img.shields.io/badge/Node-20%2B-5FA04E.svg)](https://nodejs.org)
 
+![Claude Skills Manager: the skills library](docs/screenshots/skills.png)
+
 Three folders, three things you might have come for:
 
 | Folder | What's in it | How to use it |
@@ -98,6 +100,12 @@ Open <http://localhost:3002> → **Starter Set** → **Install all** → restart
 | **Marketplace** | Search [skillsmp.com](https://skillsmp.com) and install from it directly |
 
 It's a local tool: runs on your machine, writes to your skills folder, no accounts, no cloud.
+
+| Starter Set | Skill editor |
+|---|---|
+| ![Starter Set page: install the bundled skills in one click](docs/screenshots/starter-set.png) | ![Skill editor: name, trigger description and Markdown content](docs/screenshots/skill-editor.png) |
+
+![Agents page: agents built from skills](docs/screenshots/agents.png)
 
 **Built with** React 18 + Vite + TypeScript + Tailwind + shadcn/ui on the front, Express 4 on the back. Docker and Railway configs included.
 
